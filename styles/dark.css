@@ -1,0 +1,62 @@
+:where(.dg-window) {
+  --dg-edge: black;
+  --dg-outline: rgb(0 0 0 / 0.77);
+  --dg-reflection: rgb(255 255 255 / 0.055);
+  --dg-tint-opacity: 0;
+  --dg-tint: rgb(0 0 0 / var(--dg-tint-opacity));
+  /* Compress chroma before lifting the shadows, then restore it. This
+     keeps bright, saturated backgrounds from clipping a channel early. */
+  --dg-blur: 9px;
+  --dg-diffusion: 0.32;
+  --dg-filter: blur(var(--dg-blur)) saturate(0.421) brightness(1.214) contrast(0.613) brightness(0.855) saturate(3.8);
+}
+
+.dg-menu {
+  --dg-blur: 6px;
+  --dg-filter: blur(var(--dg-blur)) saturate(1.45);
+  --dg-tint-opacity: 0.39;
+  --dg-tint: rgb(117 108 107 / var(--dg-tint-opacity));
+}
+
+.dg-field {
+  --dg-blur: 6px;
+  --dg-filter: blur(var(--dg-blur)) contrast(0.825) brightness(1.01) saturate(1.61);
+  --dg-tint-opacity: 0.215;
+  --dg-tint: rgb(238 240 255 / var(--dg-tint-opacity));
+  --dg-focus: rgb(33 169 252 / 0.58);
+  --dg-rim: rgb(255 255 255 / 0.16);
+  --dg-ring: inset 0 0 0 0.5px rgb(255 255 255 / 0.18);
+  --dg-glow: rgb(255 255 255 / 0.22);
+}
+
+.dg-callout {
+  --dg-edge: rgb(0 0 0 / 0.86);
+  --dg-light: rgb(255 255 255 / 0.6);
+  --dg-side: rgb(255 255 255 / 0.46);
+  --dg-tint-opacity: 0.44;
+  --dg-tint: rgb(118 115 115 / var(--dg-tint-opacity));
+  --dg-blur: 8.5px;
+  --dg-filter: blur(var(--dg-blur)) saturate(1.95) brightness(0.975);
+}
+
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  @supports (mix-blend-mode: plus-lighter) {
+    :where(.dg-window) {
+      --dg-ink: rgb(255 255 255 / 0.3);
+      --dg-symbol-ink: rgb(255 255 255 / 0.49);
+      --dg-blend: plus-lighter;
+    }
+  }
+}
+
+.dg-highlights {
+  backdrop-filter: var(--dg-dark-curve);
+}
+
+@supports (-webkit-backdrop-filter: blur(1px)) {
+  .dg-highlights {
+    -webkit-backdrop-filter: var(--dg-dark-blend);
+    backdrop-filter: var(--dg-dark-blend);
+    mix-blend-mode: darken;
+  }
+}

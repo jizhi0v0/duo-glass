@@ -1,0 +1,6 @@
+node_modules/
+dist/
+playground/out/
+*.tgz
+*.tsbuildinfo
+.DS_Store

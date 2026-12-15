@@ -1,0 +1,230 @@
+# DuoGlass
+
+DuoGlass brings translucent windows, search fields, menus and callouts to
+HTML. CSS handles the glass surface. Optional React components add highlights
+and refraction over a known wallpaper.
+
+**[Open the Playground](https://duoupdater.app/duoglass)** ·
+[See it in DuoUpdater](https://duoupdater.app/) ·
+[MIT license](LICENSE)
+
+[![DuoGlass Playground showing a translucent wallpaper picker and controls for blur, tint, highlights and refraction](https://github.com/jizhi0v0/duo-glass/raw/refs/tags/v0.1.1/playground/preview.png)](https://duoupdater.app/duoglass)
+
+Try opening the sort menu over the wallpaper list. The menu blurs the
+live text underneath it. Switch to Grid and move the Refraction slider
+to see how the edges of the window bend the wallpaper.
+
+## Install from source
+
+DuoGlass is available from this repository. The `private` flag in
+`package.json` prevents accidental publication to the npm registry.
+With Node.js and npm installed, run these commands from a checkout of
+this repository.
+
+```sh
+npm ci
+npm pack
+```
+
+Copy the resulting archive into your project and install it there.
+
+```sh
+npm install ./duoupdater-glass-0.1.1.tgz
+```
+
+Use the filename printed by `npm pack` if the version differs. Keep the
+archive with your manifest and lockfile for reproducible installs. It
+contains CSS, ES modules, TypeScript declarations and the license. The
+editor and its artwork stay in the source repository.
+
+The CSS and callout helper have no runtime dependencies. The optional
+components use React 18 or newer. The wallpaper effect also requires
+Canvas 2D and `ResizeObserver`.
+
+## Playground
+
+After `npm ci`, run `npm run playground` from this repository and visit
+[127.0.0.1:4173](http://127.0.0.1:4173/). Select a surface in the inspector
+or use the search field, sort button and info button in the preview. Pick
+Grid to inspect the edges. For a single-pass window, switch off Highlights
+and set Refraction to zero.
+
+The preview uses the package's own exports. After editing `src/`, run
+`npm run build` and refresh the page. Use `npm run playground:build` for
+a static preview in `playground/out/`.
+
+Light and dark edits are independent. Reset restores all surfaces in the
+current appearance. Reloading clears both. Export copies the selected
+surface's CSS overrides or a versioned JSON preset. The window's highlight
+layer and refraction offset are React options, included in the JSON and
+shown alongside the CSS.
+
+## Stylesheets
+
+Import `@duoupdater/glass/material.css` once to follow the system appearance.
+For an explicit theme, load `@duoupdater/glass/base.css` instead, then add
+`@duoupdater/glass/dark.css` for dark mode. The host controls text color
+and `color-scheme`. Load custom styles after the materials.
+
+All four surfaces support `--dg-radius`, `--dg-blur` and `--dg-tint-opacity`
+(0 to 1). Set `--dg-tint` to replace the preset color and its opacity, or
+`--dg-filter` to replace the entire filter including its blur.
+
+## Window
+
+Position the element and wrap its children in `dg-content` to keep them
+above the glass. Keep overflow visible so the filter can sample outside
+the window. Clip scrolling content separately.
+
+```tsx
+import "@duoupdater/glass/material.css";
+import { GlassHighlights } from "@duoupdater/glass/react";
+
+export function Window({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="dg-window" style={{ position: "relative" }}>
+      <GlassHighlights />
+      <div className="dg-content">{children}</div>
+    </section>
+  );
+}
+```
+
+The component mixes an 18px blur into the backdrop before applying a 6px
+blur and the color adjustments. Override `--dg-diffusion` (a fraction from
+0 to 1) and `--dg-blur` (a length) on the window to tune the mix. For a
+CSS-only window, omit the component and its import. That uses a single
+blur of 9.5px in light mode and 9px in dark mode.
+
+Use `--dg-edge` and `--dg-light` to change the rim, and `--dg-sheen` for
+an optional color fading down from the top of the diffusion layer.
+`--dg-bleed` controls how far past each edge to sample (28px by default).
+For secondary labels over the preset window, use the following pair.
+For icons, substitute `--dg-symbol-ink` for `--dg-ink`. These variables
+fall back to ordinary text when the user's contrast settings require it.
+
+```css
+.caption {
+  color: var(--dg-ink, currentColor);
+  mix-blend-mode: var(--dg-blend, normal);
+}
+```
+
+## Search fields and menus
+
+Both materials work with CSS alone. `dg-field` supplies the inner glow,
+rim and a focus ring around the whole field. Set `--dg-focus` to change
+the ring color. The host styles the input and handles search.
+
+```html
+<label class="dg-field" style="display: flex; padding: 6px 10px">
+  <input type="search" aria-label="Filter" style="background: none; border: 0; color: inherit">
+</label>
+```
+
+Position `dg-menu` relative to the trigger. It has its own radius, shadow
+and 16px bleed. Keep the contents above the backdrop. The host handles
+placement, focus, keyboard navigation and dismissal.
+
+```html
+<div class="dg-menu" style="position: absolute; padding: 6px">
+  <div class="dg-content">
+    <button type="button">Sort by name</button>
+  </div>
+</div>
+```
+
+## Refraction over a known wallpaper
+
+For an opaque CSS wallpaper, put `WallpaperRefraction` first inside the
+desktop, before the menu bar and the glass window. It inherits the background
+of its parent. The window must be a positioned sibling with the same offset
+parent and a uniform radius in pixels. Keep the same target mounted while
+the effect is active. Its position should follow the size of the desktop
+or window. Remove the effect when hiding the window.
+
+For a nested menu whose position is already calculated, pass a measured
+`{ x, y, width, height, radius }` as `target` instead of a ref. Use whole CSS
+pixels relative to the wallpaper and update the bounds when the menu moves.
+Use measured bounds for radius changes that do not resize the element.
+The refraction layer stays behind the windows so the menu still samples the
+actual text and controls underneath it.
+
+```tsx
+"use client";
+
+import { useRef } from "react";
+import { WallpaperRefraction } from "@duoupdater/glass/refraction";
+import { GlassHighlights } from "@duoupdater/glass/react";
+import "@duoupdater/glass/material.css";
+
+export function Desktop() {
+  const panel = useRef<HTMLElement>(null);
+  return (
+    <div style={{ position: "relative", height: 400, background: "linear-gradient(65deg, #08c, #f96)" }}>
+      <WallpaperRefraction target={panel} />
+      <section className="dg-window" ref={panel} style={{ position: "absolute", inset: 40 }}>
+        <GlassHighlights />
+        <div className="dg-content">Updates</div>
+      </section>
+    </div>
+  );
+}
+```
+
+The default `offset` of 56 CSS pixels is the maximum inward sampling
+distance. It falls off quadratically to zero across the outer `band` of
+10 CSS pixels. The field scales during resize and is recalculated after
+64 ms of stable geometry. The two most recent sizes stay cached while
+mounted. The canvas only generates a displacement field for an SVG filter.
+The field contains no screen or page pixels. The example requires data
+images and a background aligned to the full desktop. For a scrolling page
+or live content underneath, use the basic window without this extra layer.
+
+## Anchored callout
+
+Use the following structure inside a positioned host. Set explicit geometry
+on the callout with border-box sizing. Keep padding on the content.
+
+```html
+<aside class="dg-callout" style="position:absolute; width:300px; box-sizing:border-box">
+  <svg class="dg-callout-edge" aria-hidden="true"><path /></svg>
+  <div style="position:relative; padding:14px">Details</div>
+</aside>
+```
+
+```ts
+import { shapeCallout } from "@duoupdater/glass/callout";
+
+const box = document.querySelector<HTMLElement>(".dg-callout")!;
+const outline = box.querySelector<SVGPathElement>(".dg-callout-edge path")!;
+shapeCallout(box, outline, 150, false);
+```
+
+Call after layout and again when the anchor, size, radius or bleed changes.
+The third argument is the trigger's horizontal center measured from the
+callout's left edge, in untransformed CSS pixels. Pass `true` when the
+callout is above the trigger. Reserve 11px for the pointer. Use a uniform
+radius and supply the bleed in pixels. The SVG mask and the outline share
+one path. The host must allow data-URL images. The caller manages dismissal,
+focus, positioning and any observers.
+
+## Rendering limits
+
+- The default material follows the system's light and dark appearances. The
+  highlight layer uses an inline SVG color transform or a WebKit blend.
+  Only the optional refraction layer creates a canvas. All layers run
+  without a continuous animation loop, screen capture or remote dependencies.
+- A browser without backdrop filters gets a solid canvas color. Browsers
+  that report reduced transparency use the same opaque treatment. Motion
+  is controlled by the host.
+- The visual reference is the DuoUpdater 0.5.47 menu bar window on macOS
+  27.2 at 2×. The presets approximate this specific popover. Color management,
+  nested backdrops, high-contrast edges, fonts and GPU compositing vary
+  by browser. Compare both appearances on the target background at actual size.
+
+## License
+
+DuoGlass is released under the [MIT License](LICENSE). The standalone
+Playground bundles React, React DOM, Scheduler and Lucide icons.
+[View the third-party notices for the hosted Playground](https://duoupdater.app/duoglass/THIRD-PARTY-NOTICES.txt).

@@ -1,0 +1,45 @@
+<svg viewBox="0 0 1200 1000" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1=".2" x2=".8" y2=".85">
+      <stop stop-color="#3868ee"/><stop offset=".35" stop-color="#8ca9ff"/>
+      <stop offset=".58" stop-color="#d9ceff"/><stop offset="1" stop-color="#ff916f"/>
+    </linearGradient>
+    <linearGradient id="haze" x1=".1" y1=".4" x2=".9" y2=".3">
+      <stop stop-color="#4269ed"/><stop offset=".4" stop-color="#9edefc"/>
+      <stop offset=".65" stop-color="#ffeee2"/><stop offset="1" stop-color="#fb7776"/>
+    </linearGradient>
+    <linearGradient id="silk" x1=".15" y1=".6" x2=".95" y2=".45">
+      <stop stop-color="#5240c6"/><stop offset=".22" stop-color="#7061f8"/>
+      <stop offset=".5" stop-color="#ba9afa"/><stop offset=".7" stop-color="#ffb4a5"/>
+      <stop offset=".9" stop-color="#ffe2be"/><stop offset="1" stop-color="#fb7181"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".1" y1=".7" x2=".96" y2=".4">
+      <stop stop-color="#92ddff"/><stop offset=".26" stop-color="#efdeff"/>
+      <stop offset=".6" stop-color="#fef1ff"/><stop offset=".8" stop-color="#ffd596"/>
+      <stop offset="1" stop-color="#ff8169"/>
+    </linearGradient>
+    <linearGradient id="wave" x1=".2" y1=".55" x2=".95" y2=".28">
+      <stop stop-color="#2920a1"/><stop offset=".37" stop-color="#624dee"/>
+      <stop offset=".57" stop-color="#bf78eb"/><stop offset=".82" stop-color="#fb74a3"/>
+      <stop offset="1" stop-color="#ffb877"/>
+    </linearGradient>
+    <radialGradient id="depth" cx=".28" cy=".95" r=".82">
+      <stop stop-color="#10197c"/><stop offset=".56" stop-color="#4127cd"/>
+      <stop offset=".8" stop-color="#8768ff"/><stop offset="1" stop-color="#fa95c8"/>
+    </radialGradient>
+    <linearGradient id="crest" x1=".2" y1=".65" x2=".9" y2=".4">
+      <stop stop-color="#5592ff"/><stop offset=".42" stop-color="#9992ff"/>
+      <stop offset=".72" stop-color="#fec9fe"/><stop offset="1" stop-color="#ffb3b6"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1200V1000H0Z"/>
+  <path fill="url(#haze)" d="M0 46C470 504 733 -349 1200 206V1000H0Z"/>
+  <path fill="url(#silk)" d="M0 222C499 752 746 -246 1200 81V1000H0Z"/>
+  <path fill="url(#edge)" d="M0 326C468 927 817 -299 1200 142V1000H0Z"/>
+  <path fill="url(#wave)" d="M0 333C480 967 794 -260 1200 154V1000H0Z"/>
+  <path fill="url(#depth)" d="M0 423C445 1090 865 -27 1200 235V1000H0Z"/>
+  <path fill="url(#crest)" d="M0 751C462 1075 792 120 1200 415V1000H0Z"/>
+  <path fill="url(#silk)" d="M0 788C475 1060 778 131 1200 423V1000H0Z"/>
+  <path fill="url(#wave)" d="M0 871C456 1054 806 238 1200 512V1000H0Z"/>
+  <path fill="url(#depth)" d="M248 1000C600 977 851 376 1200 747V1000Z"/>
+</svg>
