@@ -5,10 +5,49 @@ HTML. CSS handles the glass surface. Optional React components add highlights
 and refraction over a known wallpaper.
 
 **[Open the Playground](https://duoupdater.app/duoglass)** ·
+[Download v0.1.1](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.1.1) ·
 [See it in DuoUpdater](https://duoupdater.app/) ·
 [MIT license](LICENSE)
 
 [![DuoGlass Playground showing a translucent wallpaper picker and controls for blur, tint, highlights and refraction](https://github.com/jizhi0v0/duo-glass/raw/refs/tags/v0.1.1/playground/preview.png)](https://duoupdater.app/duoglass)
+
+## Quick start
+
+### Plain HTML
+
+Download [duoglass.css](https://github.com/jizhi0v0/duo-glass/releases/download/v0.1.1/duoglass.css)
+and save it beside your HTML file. The stylesheet follows the system's
+light or dark appearance. This example works offline.
+
+```html
+<link rel="stylesheet" href="./duoglass.css">
+<div style="padding: 40px; background: linear-gradient(120deg, #4767cd, #e677ab)">
+  <section class="dg-window" style="position: relative; color-scheme: light dark; color: CanvasText">
+    <div class="dg-content" style="padding: 24px">Hello, glass.</div>
+  </section>
+</div>
+```
+
+### Bundlers and React
+
+Install the versioned archive directly from GitHub. This includes the
+styles, the callout helper, TypeScript declarations and optional React
+components. No npm account is required.
+
+```sh
+npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.1.1/duoupdater-glass-0.1.1.tgz
+```
+
+Import the stylesheet once in your app's entry point.
+
+```js
+import "@duoupdater/glass/material.css";
+```
+
+### Customize the glass
+
+Use the [Playground](https://duoupdater.app/duoglass) to tune blur, tint
+and corners. Choose **Export** to copy CSS overrides or a JSON preset.
 
 Try opening the sort menu over the wallpaper list. The menu blurs the
 live text underneath it. Switch to Grid and move the Refraction slider
