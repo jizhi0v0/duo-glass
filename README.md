@@ -5,6 +5,7 @@ HTML. CSS handles the glass surface. Optional React components add highlights
 and refraction over a known wallpaper.
 
 **[Open the Playground](https://duoupdater.app/duoglass)** ·
+[@duoupdater/glass on npm](https://www.npmjs.com/package/@duoupdater/glass) ·
 [Download v0.1.1](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.1.1) ·
 [See it in DuoUpdater](https://duoupdater.app/) ·
 [MIT license](LICENSE)
@@ -30,12 +31,8 @@ light or dark appearance. This example works offline.
 
 ### Bundlers and React
 
-Install the versioned archive directly from GitHub. This includes the
-styles, the callout helper, TypeScript declarations and optional React
-components. No npm account is required.
-
 ```sh
-npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.1.1/duoupdater-glass-0.1.1.tgz
+npm install @duoupdater/glass
 ```
 
 Import the stylesheet once in your app's entry point.
@@ -43,6 +40,10 @@ Import the stylesheet once in your app's entry point.
 ```js
 import "@duoupdater/glass/material.css";
 ```
+
+The CSS and callout helper have no runtime dependencies. The optional
+components use React 18 or newer. The wallpaper effect also requires
+Canvas 2D and `ResizeObserver`.
 
 ### Customize the glass
 
@@ -53,32 +54,25 @@ Try opening the sort menu over the wallpaper list. The menu blurs the
 live text underneath it. Switch to Grid and move the Refraction slider
 to see how the edges of the window bend the wallpaper.
 
-## Install from source
+## Other installation options
 
-DuoGlass is available from this repository. The `private` flag in
-`package.json` prevents accidental publication to the npm registry.
-With Node.js and npm installed, run these commands from a checkout of
-this repository.
+### GitHub archive
 
-```sh
-npm ci
-npm pack
-```
-
-Copy the resulting archive into your project and install it there.
+To pin the GitHub release, install the v0.1.1 archive directly.
 
 ```sh
-npm install ./duoupdater-glass-0.1.1.tgz
+npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.1.1/duoupdater-glass-0.1.1.tgz
 ```
 
-Use the filename printed by `npm pack` if the version differs. Keep the
-archive with your manifest and lockfile for reproducible installs. It
-contains CSS, ES modules, TypeScript declarations and the license. The
-editor and its artwork stay in the source repository.
+### Build from source
 
-The CSS and callout helper have no runtime dependencies. The optional
-components use React 18 or newer. The wallpaper effect also requires
-Canvas 2D and `ResizeObserver`.
+Run `npm ci` and `npm pack` in a checkout of the
+[source repository](https://github.com/jizhi0v0/duo-glass). Copy the
+archive into your app and pass its path to `npm install`. Keep the archive
+with your manifest and lockfile for reproducible installs.
+
+The package contains CSS, ES modules, TypeScript declarations and the
+license. The editor and its artwork stay in the source repository.
 
 ## Playground
 
