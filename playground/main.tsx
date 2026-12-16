@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { DEFAULT_OFFSET } from "@duoupdater/glass/refraction";
 import { Preview, variables, wallpapers, type Material, type Settings, type Values } from "./Preview";
 import { WindowPreview } from "./WindowPreview";
+import { restoreSidebar, windowLayout, type Adjustment, type Bounds } from "./windowLayout";
 import "@duoupdater/glass/base.css";
 import "./playground.css";
 
@@ -115,14 +116,27 @@ function Playground() {
   const [edits, setEdits] = useState<Record<Mode, Settings>>({ light: {}, dark: {} });
   const [values, setValues] = useState<Values>({});
   const [windowState, setWindowState] = useState(initialWindow);
-  const [frameWidth, setFrameWidth] = useState(920);
+  const [windowKey, setWindowKey] = useState(0);
+  const [canvas, setCanvas] = useState({ width: 1120, height: 660 });
+  const [placement, setPlacement] = useState<Bounds | null>(null);
+  const [reveal, setReveal] = useState<{ width: number; automatic: boolean } | null>(null);
+  const [draft, setDraft] = useState<Adjustment | null>(null);
+  const controls = useRef<HTMLElement>(null);
+  const [controlsHeight, setControlsHeight] = useState(0);
   const [exporting, setExporting] = useState(false);
   const settings = edits[mode];
   const { frame: frameEdits, ...popoverEdits } = settings;
   const highlights = settings.highlights !== false;
   const frame = material === "frame";
   const { active, sidebar } = windowState;
-  const sidebarLimit = Math.max(96, Math.min(300, frameWidth - 160));
+  const split = draft && "sidebarWidth" in draft ? draft.sidebarWidth : undefined;
+  const preferred = frameEdits?.["sidebar-width"];
+  // Recompute any room made for the sidebar on the current canvas. Never
+  // commit the temporary dimensions imposed by a smaller viewport.
+  const expanded = reveal && restoreSidebar(windowLayout(canvas, placement, false, reveal.width), reveal.automatic);
+  const layout = windowLayout(canvas, draft && "bounds" in draft ? draft.bounds : expanded ?? placement,
+    sidebar, split || preferred);
+  const visibleSidebar = sidebar && split !== 0;
 
   useEffect(() => {
     const navigate = () => setMaterial(scene());
@@ -136,16 +150,22 @@ function Playground() {
     document.querySelector<HTMLLinkElement>("#dark")!.sheet!.disabled = mode === "light";
   }, [mode]);
 
-  // Leave room for the title and search button on a narrow canvas.
+  // Preserve the chosen geometry while the stage adapts to the viewport.
   useLayoutEffect(() => {
     if (!frame) return;
-    const element = document.querySelector<HTMLElement>(".stage .dg-frame")!;
-    const measure = () => setFrameWidth(element.clientWidth);
+    const element = document.querySelector<HTMLElement>(".finder-stage")!;
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      if (width && height) setCanvas({ width, height });
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    return () => observer.disconnect();
-  }, [frame]);
+    return () => {
+      observer.disconnect();
+      setDraft(null);
+    };
+  }, [frame, windowKey]);
 
   // Read the actual CSS preset, including the single-pass blur when highlights are off.
   useLayoutEffect(() => {
@@ -153,20 +173,42 @@ function Playground() {
     const read = (key: string) => parseFloat(style.getPropertyValue("--dg-" + key));
     setValues({
       radius: read("radius"),
-      ...((!frame || sidebar) && { blur: read("blur") }),
-      ...((!frame || (sidebar && active)) && { "tint-opacity": read("tint-opacity") }),
+      ...((!frame || visibleSidebar) && { blur: read("blur") }),
+      ...((!frame || (visibleSidebar && active)) && { "tint-opacity": read("tint-opacity") }),
       ...(material === "window" && highlights && { diffusion: read("diffusion") }),
-      ...(frame && sidebar && { "sidebar-width": document.querySelector<HTMLElement>(".stage .dg-sidebar")!.offsetWidth }),
     });
-  }, [mode, material, settings, highlights, frame, frameWidth, sidebarLimit, sidebar, active]);
+  }, [mode, material, settings, highlights, frame, visibleSidebar, active]);
 
   const update = (patch: Settings) => setEdits({ ...edits, [mode]: { ...settings, ...patch } });
   const change = (key: keyof Values) => (value: number) =>
     update({ [material]: { ...settings[material], [key]: value } });
+  const commit = (adjustment: Adjustment) => {
+    setDraft(null);
+    if ("bounds" in adjustment) {
+      setPlacement(adjustment.bounds);
+      setReveal(null);
+    } else if (adjustment.sidebarWidth) change("sidebar-width")(adjustment.sidebarWidth);
+    else setWindowState({ ...windowState, sidebar: false });
+  };
+  const showSidebar = (show: boolean) => {
+    // A reveal can grow the frame, but a narrower split must not shrink it.
+    if (show && (placement || layout.sidebarWidth > layout.maxSidebar)) setReveal({
+      width: Math.max(reveal?.width ?? 0, preferred ?? 0),
+      automatic: preferred === undefined || !!reveal?.automatic,
+    });
+    setWindowState({ ...windowState, sidebar: show });
+  };
   const reset = () => {
     const keep = frame ? popoverEdits : { frame: frameEdits };
     setEdits({ ...edits, [mode]: keep });
-    if (frame) setWindowState(initialWindow);
+    if (frame) {
+      setWindowState(initialWindow);
+      // Start with a fresh frame, without replaying a sidebar reveal.
+      setWindowKey(key => key + 1);
+      setDraft(null);
+      setPlacement(null);
+      setReveal(null);
+    }
   };
 
   return (
@@ -184,21 +226,26 @@ function Playground() {
           </a>
         )}
         <button className="reset" aria-label="Reset" title={`Reset ${frame ? "Window" : "Popover"} for this appearance`}
-          disabled={frame ? !frameEdits && active && sidebar : !Object.keys(popoverEdits).length} onClick={reset}>
+          disabled={frame ? !frameEdits && !placement && !expanded && active && sidebar : !Object.keys(popoverEdits).length} onClick={reset}>
           <RotateCcw /><span>Reset</span>
         </button>
         <button className="primary" aria-label="Export" onClick={() => setExporting(true)}><CodeXml /><span>Export</span></button>
       </header>
       <div className="workspace">
-        <div className="canvas" data-mode={mode} style={{ colorScheme: mode }}>
+        <div className="canvas" data-mode={mode} style={{ colorScheme: mode }}
+          onPointerDownCapture={event => {
+            // Removing sliders mid-drag must not scroll a short page and cancel the gesture.
+            if (frame && event.isPrimary) setControlsHeight(controls.current!.getBoundingClientRect().height);
+          }}>
           {frame
-            ? <WindowPreview settings={settings} mode={mode} wallpaper={wallpaper.id} sidebarLimit={sidebarLimit}
-                active={active} sidebar={sidebar}
+            ? <WindowPreview key={windowKey} settings={settings} mode={mode} wallpaper={wallpaper.id} layout={layout}
+                active={active} sidebar={visibleSidebar} preview={setDraft} commit={commit}
                 activate={(next) => { if (next !== active) setWindowState({ ...windowState, active: next }); }} />
             : <Preview settings={settings} material={material} select={setMaterial}
                 wallpaper={wallpaper} setWallpaper={setWallpaper} />}
         </div>
-        <aside className="controls" aria-label="Material editor">
+        <aside ref={controls} className="controls" aria-label="Material editor"
+          style={{ minHeight: draft ? controlsHeight : undefined }}>
           <div className="row">
             <h2>Preview</h2>
             <div className="segments" role="group" aria-label="Appearance">
@@ -218,14 +265,16 @@ function Playground() {
                     aria-pressed={wallpaper === item} onClick={() => setWallpaper(item)} />
                 ))}
               </div>
+              <p className="window-help" id="window-help">Drag the title bar, edges or divider.<br />
+                Arrow keys move. Shift + arrows resize.</p>
               <label className="row">Active window
                 <input type="checkbox" role="switch" checked={active} onChange={(e) => setWindowState({ ...windowState, active: e.target.checked })} />
               </label>
               <label className="row">Sidebar
-                <input type="checkbox" role="switch" checked={sidebar} onChange={(e) => setWindowState({ ...windowState, sidebar: e.target.checked })} />
+                <input type="checkbox" role="switch" checked={visibleSidebar} onChange={(e) => showSidebar(e.target.checked)} />
               </label>
-              {sidebar && sidebarLimit > 96 && values["sidebar-width"] !== undefined && (
-                <Slider label="Sidebar width" value={values["sidebar-width"]} min={96} max={sidebarLimit} onChange={change("sidebar-width")} />
+              {visibleSidebar && layout.maxSidebar > layout.minSidebar && (
+                <Slider label="Sidebar width" value={layout.sidebarWidth} min={layout.minSidebar} max={layout.maxSidebar} onChange={change("sidebar-width")} />
               )}
             </>
           ) : (
@@ -262,8 +311,9 @@ function Playground() {
           )}
         </aside>
       </div>
-      {exporting && <Export mode={mode} material={material} values={values} settings={settings}
-        windowState={windowState} close={() => setExporting(false)} />}
+      {exporting && <Export mode={mode} material={material}
+        values={frame && visibleSidebar ? { ...values, "sidebar-width": layout.sidebarWidth } : values} settings={settings}
+        windowState={{ active, sidebar: visibleSidebar }} close={() => setExporting(false)} />}
     </>
   );
 }

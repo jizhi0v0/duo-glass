@@ -1,11 +1,69 @@
-.finder-stage {
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-}
-.finder-stage .dg-frame {
-  width: min(920px, 100% - clamp(32px, 20% - 100px, 80px));
-  height: min(436px, 100% - 88px);
-  --dg-sidebar-width: clamp(96px, 100% - 222px, 171px);
+.controls .backdrops { margin-bottom: 16px; }
+.window-help { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+/* Slider rows can disappear while the user drags the split on a sticky canvas. */
+.controls:has(.window-help) { overflow-anchor: none; }
+
+.finder-window {
+  position: absolute;
+  border-radius: 16px;
   user-select: none;
+  -webkit-user-select: none;
+}
+
+@property --finder-open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.finder-window .dg-frame {
+  width: 100%;
+  height: 100%;
+  --finder-open: 1;
+  --finder-side: calc(var(--dg-sidebar-width) * var(--finder-open));
+}
+.finder-window [data-sidebar="false"] { --finder-open: 0; }
+.finder-window .dg-sidebar { flex-basis: var(--finder-side); }
+.finder-window .finder-toolbar { padding-left: max(8px, 96px - var(--finder-side)); }
+@media (prefers-reduced-motion: no-preference) {
+  .finder-window .dg-frame { transition: --finder-open .23s ease-in-out; }
+  .finder-window[data-drag=divider] .dg-frame { transition-property: none; }
+}
+
+.finder-toolbar, .finder-window [data-grip] { touch-action: none; }
+.finder-window [data-grip] { position: absolute; }
+.finder-window [data-grip=move] { inset: 0 0 auto; height: 52px; }
+.finder-window [data-grip=divider] {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--finder-side) - 5px);
+  width: 10px;
+}
+.finder-window [data-sidebar="false"] [data-grip=divider] { pointer-events: none; }
+.finder-stage :is([data-grip=divider], [data-drag=divider]) { cursor: col-resize; }
+
+/* Split the hit area across the inside and outside of the rim. */
+.finder-edge { --hit: 10px; --corner: 20px; --offset: calc(var(--hit) / -2); }
+.finder-edge:is([data-grip=n], [data-grip=s]) {
+  left: 0; right: 0; height: var(--hit);
+}
+.finder-edge:is([data-grip=e], [data-grip=w]) {
+  top: 0; bottom: 0; width: var(--hit);
+}
+.finder-edge:is([data-grip=ne], [data-grip=se], [data-grip=sw], [data-grip=nw]) {
+  width: var(--corner); height: var(--corner);
+}
+.finder-edge[data-grip^=n] { top: var(--offset); }
+.finder-edge[data-grip^=s] { bottom: var(--offset); }
+.finder-edge[data-grip$=w] { left: var(--offset); }
+.finder-edge[data-grip$=e] { right: var(--offset); }
+.finder-stage :is([data-grip=n], [data-grip=s], [data-drag=n], [data-drag=s]) { cursor: ns-resize; }
+.finder-stage :is([data-grip=e], [data-grip=w], [data-drag=e], [data-drag=w]) { cursor: ew-resize; }
+.finder-stage :is([data-grip=ne], [data-grip=sw], [data-drag=ne], [data-drag=sw]) { cursor: nesw-resize; }
+.finder-stage :is([data-grip=se], [data-grip=nw], [data-drag=se], [data-drag=nw]) { cursor: nwse-resize; }
+@media (pointer: coarse) {
+  .finder-edge { --hit: 18px; --corner: 26px; }
+  .finder-window [data-grip=divider] { width: 20px; left: calc(var(--finder-side) - 10px); }
 }
 
 .finder-toolbar {

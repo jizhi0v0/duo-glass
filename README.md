@@ -82,11 +82,17 @@ or use the search field, sort button and info button in the preview. Pick
 Grid to inspect the edges. For a single-pass panel, switch off Highlights
 and set Refraction to zero.
 
-Choose **Window** or open [the window preview](http://127.0.0.1:4173/#window)
-to inspect the empty Finder-style shell. Click the wallpaper to make the
-window inactive and click the frame to activate it. Try resizing the browser,
-hiding the sidebar or switching appearances. The preview keeps your wallpaper
-when you switch between Popover and Window.
+Choose **Window** or open [the window preview](http://127.0.0.1:4173/#window).
+Drag the title bar to move the empty Finder-style shell or drag an edge or
+corner to resize it. Drag the divider to adjust the sidebar. Pull it far
+enough left to collapse it, then switch **Sidebar** on to restore its width.
+Press Escape to cancel a drag. With the frame focused, arrow keys move it
+and Shift + arrow keys resize it. Click the wallpaper to make it inactive.
+
+The Playground keeps the window's position and size when switching previews
+or appearances. Reset recenters it. Export includes the visible sidebar width
+but leaves out the window's placement on the canvas. The interaction plan
+and Finder measurements are in `docs/window-interactions.md`.
 
 The preview uses the package's own exports. After editing `src/`, run
 `npm run build` and refresh the page. Use `npm run playground:build` for
