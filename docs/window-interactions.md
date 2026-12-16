@@ -1,10 +1,16 @@
 # Desktop window interactions
 
-Updated 2026-12-16 · [Published Playground](https://duoupdater.app/duoglass#window)
+Updated 2026-12-16 · [Window](https://duoupdater.app/duoglass#window) · [Stack](https://duoupdater.app/duoglass#stack)
 
-**Progress** · P0 is live (`07ae4fb` in DuoGlass, `7e0fb3f` on the site).
-P1 steps 4 and 5 are verified locally in the Playground and site snapshot.
-Next, measure an empty System Settings shell in the VM for P2.
+**Progress** · P0 and P1 are live in the hosted Playground.
+
+| Milestone | DuoGlass | Site |
+| --- | --- | --- |
+| P0 · One window | `07ae4fb` | `7e0fb3f` |
+| P1 · Stacking, focus and window controls | `da1b81b` | `64ddf50` |
+
+**Next** · Start P2 by measuring the System Settings window, sidebar,
+search field and toolbar in the VM. Keep the content area empty.
 
 Use an empty Finder window as the reference. Keep the document and sidebar
 empty while we work on the frame. Check each interaction in a macOS VM, then
@@ -274,3 +280,13 @@ coordinates are in points from the grid's top left and exclude shadows.
   stand in for reopening a folder and restoring from the Dock. The green
   button's delayed tiling menu and system-wide window actions are outside
   this step. No file operations, OS windows or desktop spaces are controlled.
+
+### 2026-12-16 · P1 in production
+
+- The hosted Playground serves the same JavaScript and stylesheets as
+  the site snapshot. Chromium and WebKit opened Stack in all 11 locales.
+  Both exported the front window as JSON and followed the home link from
+  the English and Simplified Chinese previews.
+- In WebKit, the 2038 × 1182 crop of Documents in front matched the local
+  build and stayed identical after Escape. Also checked drag cancellation,
+  full-screen exit, minimize and restore, and keyboard navigation.
