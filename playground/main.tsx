@@ -1,9 +1,10 @@
 import { AppWindow, ArrowLeft, ArrowUpRight, Check, CodeXml, Copy, ListFilter, MessageSquare, Moon, RotateCcw, Search, Sun, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { DEFAULT_OFFSET } from "@duoupdater/glass/refraction";
-import { Preview, variables, type Material, type Settings, type Values } from "./Preview";
+import { Preview, variables, wallpapers, type Material, type Settings, type Values } from "./Preview";
+import { WindowPreview } from "./WindowPreview";
 import "@duoupdater/glass/base.css";
 import "./playground.css";
 
@@ -11,17 +12,19 @@ const root = document.getElementById("root")!;
 const { home, homeLabel, github } = root.dataset;
 
 const surfaces = [
-  ["window", "Window", AppWindow],
+  ["window", "Panel", AppWindow],
   ["field", "Search", Search],
   ["menu", "Menu", ListFilter],
   ["callout", "Callout", MessageSquare],
 ] as const;
 
 type Mode = "light" | "dark";
+const initialWindow = { active: true, sidebar: true };
 
-function Slider({ label, value, max, onChange, unit = "px", step = 1 }: {
+function Slider({ label, value, min = 0, max, onChange, unit = "px", step = 1 }: {
   label: string;
   value: number;
+  min?: number;
   max: number;
   onChange: (value: number) => void;
   unit?: "px" | "%";
@@ -31,18 +34,19 @@ function Slider({ label, value, max, onChange, unit = "px", step = 1 }: {
   return (
     <label className="slider">
       {label}<span>{display}{unit}</span>
-      <input type="range" aria-label={label} aria-valuetext={display + unit} min={0} max={max}
+      <input type="range" aria-label={label} aria-valuetext={display + unit} min={min} max={max}
         step={step} value={value} onChange={(event) => onChange(event.target.valueAsNumber)}
-        style={{ backgroundSize: `${100 * value / max}% 100%` }} />
+        style={{ backgroundSize: `${100 * (value - min) / (max - min)}% 100%` }} />
     </label>
   );
 }
 
-function Export({ mode, material, values, settings, close }: {
+function Export({ mode, material, values, settings, windowState, close }: {
   mode: Mode;
   material: Material;
   values: Values;
   settings: Settings;
+  windowState: typeof initialWindow;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -55,7 +59,8 @@ function Export({ mode, material, values, settings, close }: {
 ${properties}
   }
 }`;
-  const effects = material === "window" ? { highlights: settings.highlights !== false, offset: settings.offset ?? DEFAULT_OFFSET } : {};
+  const panel = { highlights: settings.highlights !== false, offset: settings.offset ?? DEFAULT_OFFSET };
+  const effects = material === "window" ? panel : material === "frame" ? windowState : {};
   const text = format === "CSS" ? css : JSON.stringify({ version: 1, mode, material, css: variables(values), ...effects }, null, 2);
 
   useLayoutEffect(() => { dialog.current!.showModal(); }, []);
@@ -77,7 +82,7 @@ ${properties}
         <h2>Export .dg-{material}</h2>
         <button aria-label="Close" onClick={() => dialog.current?.close()}><X size={18} /></button>
       </div>
-      <p>Load <code>@duoupdater/glass/material.css</code> before your overrides.</p>
+      <p>Load <code>@duoupdater/glass/{material === "frame" ? "window" : "material"}.css</code> before your overrides.</p>
       <div className="segments">
         {(["CSS", "JSON"] as const).map((f) => (
           <button key={f} aria-pressed={format === f} onClick={() => { setFormat(f); setStatus(""); }}>{f}</button>
@@ -85,10 +90,14 @@ ${properties}
       </div>
       <pre><code ref={code}>{text}</code></pre>
       {material === "window" && (
-        <p>{effects.highlights ? "Include <GlassHighlights />." : "Omit <GlassHighlights />."}{" "}
-          {effects.offset ? `Place <WallpaperRefraction target={panel} offset={${effects.offset}} /> before the window on an opaque wallpaper.` : "Omit <WallpaperRefraction />."}</p>
+        <p>{panel.highlights ? "Include <GlassHighlights />." : "Omit <GlassHighlights />."}{" "}
+          {panel.offset ? `Place <WallpaperRefraction target={panel} offset={${panel.offset}} /> before the window on an opaque wallpaper.` : "Omit <WallpaperRefraction />."}</p>
       )}
       {material === "callout" && <p>Run <code>shapeCallout</code> after layout and whenever the size, anchor or radius changes.</p>}
+      {material === "frame" && (
+        <p>Use <code>{windowState.active ? "<Window>" : "<Window active={false}>"}</code>{" "}
+          {windowState.sidebar ? "with" : "without"} <code>{"<Window.Sidebar />"}</code>.</p>
+      )}
       <div className="row">
         <span role="status">{status}</span>
         <button className="primary" onClick={copy}>{status === "Copied" ? <Check /> : <Copy />} Copy {format}</button>
@@ -97,14 +106,29 @@ ${properties}
   );
 }
 
+const scene = () => location.hash === "#window" ? "frame" : "window";
+
 function Playground() {
   const [mode, setMode] = useState<Mode>(() => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  const [material, setMaterial] = useState<Material>("window");
+  const [material, setMaterial] = useState<Material>(scene);
+  const [wallpaper, setWallpaper] = useState(wallpapers[0]);
   const [edits, setEdits] = useState<Record<Mode, Settings>>({ light: {}, dark: {} });
   const [values, setValues] = useState<Values>({});
+  const [windowState, setWindowState] = useState(initialWindow);
+  const [frameWidth, setFrameWidth] = useState(920);
   const [exporting, setExporting] = useState(false);
   const settings = edits[mode];
+  const { frame: frameEdits, ...popoverEdits } = settings;
   const highlights = settings.highlights !== false;
+  const frame = material === "frame";
+  const { active, sidebar } = windowState;
+  const sidebarLimit = Math.max(96, Math.min(300, frameWidth - 160));
+
+  useEffect(() => {
+    const navigate = () => setMaterial(scene());
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
 
   // Toggle the loaded sheet synchronously. Disabling the link itself can
   // trigger a refetch and leave the inspector one appearance behind.
@@ -112,19 +136,38 @@ function Playground() {
     document.querySelector<HTMLLinkElement>("#dark")!.sheet!.disabled = mode === "light";
   }, [mode]);
 
+  // Leave room for the title and search button on a narrow canvas.
+  useLayoutEffect(() => {
+    if (!frame) return;
+    const element = document.querySelector<HTMLElement>(".stage .dg-frame")!;
+    const measure = () => setFrameWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [frame]);
+
   // Read the actual CSS preset, including the single-pass blur when highlights are off.
   useLayoutEffect(() => {
     const style = getComputedStyle(document.querySelector(`.stage .dg-${material}`)!);
     const read = (key: string) => parseFloat(style.getPropertyValue("--dg-" + key));
     setValues({
-      blur: read("blur"), radius: read("radius"), "tint-opacity": read("tint-opacity"),
+      radius: read("radius"),
+      ...((!frame || sidebar) && { blur: read("blur") }),
+      ...((!frame || (sidebar && active)) && { "tint-opacity": read("tint-opacity") }),
       ...(material === "window" && highlights && { diffusion: read("diffusion") }),
+      ...(frame && sidebar && { "sidebar-width": document.querySelector<HTMLElement>(".stage .dg-sidebar")!.offsetWidth }),
     });
-  }, [mode, material, settings, highlights]);
+  }, [mode, material, settings, highlights, frame, frameWidth, sidebarLimit, sidebar, active]);
 
   const update = (patch: Settings) => setEdits({ ...edits, [mode]: { ...settings, ...patch } });
   const change = (key: keyof Values) => (value: number) =>
     update({ [material]: { ...settings[material], [key]: value } });
+  const reset = () => {
+    const keep = frame ? popoverEdits : { frame: frameEdits };
+    setEdits({ ...edits, [mode]: keep });
+    if (frame) setWindowState(initialWindow);
+  };
 
   return (
     <>
@@ -140,37 +183,70 @@ function Playground() {
             GitHub <ArrowUpRight aria-hidden="true" />
           </a>
         )}
-        <button className="reset" aria-label="Reset" title="Reset materials for this appearance"
-          disabled={!Object.keys(settings).length} onClick={() => setEdits({ ...edits, [mode]: {} })}>
+        <button className="reset" aria-label="Reset" title={`Reset ${frame ? "Window" : "Popover"} for this appearance`}
+          disabled={frame ? !frameEdits && active && sidebar : !Object.keys(popoverEdits).length} onClick={reset}>
           <RotateCcw /><span>Reset</span>
         </button>
         <button className="primary" aria-label="Export" onClick={() => setExporting(true)}><CodeXml /><span>Export</span></button>
       </header>
       <div className="workspace">
         <div className="canvas" data-mode={mode} style={{ colorScheme: mode }}>
-          <Preview settings={settings} material={material} select={setMaterial} />
+          {frame
+            ? <WindowPreview settings={settings} mode={mode} wallpaper={wallpaper.id} sidebarLimit={sidebarLimit}
+                active={active} sidebar={sidebar}
+                activate={(next) => { if (next !== active) setWindowState({ ...windowState, active: next }); }} />
+            : <Preview settings={settings} material={material} select={setMaterial}
+                wallpaper={wallpaper} setWallpaper={setWallpaper} />}
         </div>
         <aside className="controls" aria-label="Material editor">
           <div className="row">
-            <h2>Material</h2>
+            <h2>Preview</h2>
             <div className="segments" role="group" aria-label="Appearance">
               <button aria-label="Light" title="Light" aria-pressed={mode === "light"} onClick={() => setMode("light")}><Sun /></button>
               <button aria-label="Dark" title="Dark" aria-pressed={mode === "dark"} onClick={() => setMode("dark")}><Moon /></button>
             </div>
           </div>
-          <div className="surfaces" role="group" aria-label="Material">
-            {surfaces.map(([key, label, Icon]) => (
-              <button key={key} aria-pressed={key === material} onClick={() => setMaterial(key)}>
-                <Icon />{label}
-              </button>
-            ))}
+          <div className="segments scenes" role="group" aria-label="Preview">
+            <button aria-pressed={!frame} onClick={() => { if (frame) location.hash = "popover"; }}>Popover</button>
+            <button aria-pressed={frame} onClick={() => { if (!frame) location.hash = "window"; }}>Window</button>
           </div>
-          <p className="opaque-note">Your display settings use opaque surfaces. You can still export the glass settings.</p>
-          {values.blur !== undefined && (
+          {frame ? (
             <>
-              <Slider label="Blur" value={values.blur} max={24} step={0.5} onChange={change("blur")} />
-              <Slider label="Tint opacity" value={values["tint-opacity"]!} max={1} step={0.001} unit="%" onChange={change("tint-opacity")} />
-              <Slider label="Corner radius" value={values.radius!} max={material === "field" ? 16 : 36} onChange={change("radius")} />
+              <div className="backdrops" role="group" aria-label="Wallpaper">
+                {wallpapers.map((item) => (
+                  <button key={item.id} className={`swatch ${item.id}`} aria-label={item.name} title={item.name}
+                    aria-pressed={wallpaper === item} onClick={() => setWallpaper(item)} />
+                ))}
+              </div>
+              <label className="row">Active window
+                <input type="checkbox" role="switch" checked={active} onChange={(e) => setWindowState({ ...windowState, active: e.target.checked })} />
+              </label>
+              <label className="row">Sidebar
+                <input type="checkbox" role="switch" checked={sidebar} onChange={(e) => setWindowState({ ...windowState, sidebar: e.target.checked })} />
+              </label>
+              {sidebar && sidebarLimit > 96 && values["sidebar-width"] !== undefined && (
+                <Slider label="Sidebar width" value={values["sidebar-width"]} min={96} max={sidebarLimit} onChange={change("sidebar-width")} />
+              )}
+            </>
+          ) : (
+            <div className="surfaces" role="group" aria-label="Material">
+              {surfaces.map(([key, label, Icon]) => (
+                <button key={key} aria-pressed={key === material} onClick={() => setMaterial(key)}>
+                  <Icon />{label}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="opaque-note">Your display settings use opaque surfaces. You can still export the glass settings.</p>
+          {values.radius !== undefined && (
+            <>
+              {values.blur !== undefined && (
+                <Slider label="Blur" value={values.blur} max={frame ? 64 : 24} step={0.5} onChange={change("blur")} />
+              )}
+              {values["tint-opacity"] !== undefined && (
+                <Slider label="Tint opacity" value={values["tint-opacity"]} max={1} step={0.001} unit="%" onChange={change("tint-opacity")} />
+              )}
+              <Slider label="Corner radius" value={values.radius} max={material === "field" ? 16 : 36} onChange={change("radius")} />
               {material === "window" && (
                 <>
                   <hr />
@@ -186,7 +262,8 @@ function Playground() {
           )}
         </aside>
       </div>
-      {exporting && <Export mode={mode} material={material} values={values} settings={settings} close={() => setExporting(false)} />}
+      {exporting && <Export mode={mode} material={material} values={values} settings={settings}
+        windowState={windowState} close={() => setExporting(false)} />}
     </>
   );
 }

@@ -1,8 +1,8 @@
 # DuoGlass
 
-DuoGlass brings translucent windows, search fields, menus and callouts to
-HTML. CSS handles the glass surface. Optional React components add highlights
-and refraction over a known wallpaper.
+DuoGlass brings translucent popovers, search fields, menus and callouts to
+HTML. Optional React components add highlights, wallpaper refraction and a
+[desktop window](#desktop-window) with a translucent sidebar.
 
 **[Open the Playground](https://duoupdater.app/duoglass)** ·
 [@duoupdater/glass on npm](https://www.npmjs.com/package/@duoupdater/glass) ·
@@ -79,20 +79,60 @@ license. The editor and its artwork stay in the source repository.
 After `npm ci`, run `npm run playground` from this repository and visit
 [127.0.0.1:4173](http://127.0.0.1:4173/). Select a surface in the inspector
 or use the search field, sort button and info button in the preview. Pick
-Grid to inspect the edges. For a single-pass window, switch off Highlights
+Grid to inspect the edges. For a single-pass panel, switch off Highlights
 and set Refraction to zero.
+
+Choose **Window** or open [the window preview](http://127.0.0.1:4173/#window)
+to inspect the empty Finder-style shell. Click the wallpaper to make the
+window inactive and click the frame to activate it. Try resizing the browser,
+hiding the sidebar or switching appearances. The preview keeps your wallpaper
+when you switch between Popover and Window.
 
 The preview uses the package's own exports. After editing `src/`, run
 `npm run build` and refresh the page. Use `npm run playground:build` for
 a static preview in `playground/out/`.
 
-Light and dark edits are independent. Reset restores all surfaces in the
-current appearance. Reloading clears both. Export copies the selected
-surface's CSS overrides or a versioned JSON preset. The window's highlight
-layer and refraction offset are React options, included in the JSON and
-shown alongside the CSS.
+Light and dark material edits are independent. The active and sidebar switches
+carry across appearances. Reset restores the current preview for this appearance.
+Reloading clears both previews. Export copies the selected surface's CSS
+overrides or a versioned JSON preset. The JSON includes
+component options such as the popover's refraction offset or the window's
+active state. The CSS export shows the matching React options alongside it.
 
-## Stylesheets
+## Desktop window
+
+Import the window component and its stylesheet separately. The host sizes the
+frame, supplies the toolbar controls and owns the content of both panes.
+
+```tsx
+import { Window } from "@duoupdater/glass/window";
+import "@duoupdater/glass/window.css";
+
+export function Documents() {
+  return (
+    <Window style={{ width: "min(920px, 100%)", height: 436 }}>
+      <Window.Sidebar />
+      <Window.Main>
+        <Window.Toolbar>Documents</Window.Toolbar>
+        <Window.Content />
+      </Window.Main>
+    </Window>
+  );
+}
+```
+
+Only the sidebar samples the background. Omit `Window.Sidebar` to extend the
+document across the frame. The toolbar automatically leaves space for the
+traffic lights. Wrap related controls in `Window.Group` for a rounded toolbar
+group. The lights and the sample Finder icons are decorative. The shell
+doesn't perform system window or file operations.
+
+The frame follows the system appearance by default. Use `appearance="light"`
+or `appearance="dark"` to pin it, and `active={false}` for the inactive look.
+Set `--dg-sidebar-width`, `--dg-blur`, `--dg-tint-opacity` and `--dg-radius` on
+`.dg-frame` to customize the window. Reduced transparency uses a solid sidebar.
+
+## Popover stylesheets
 
 Import `@duoupdater/glass/material.css` once to follow the system appearance.
 For an explicit theme, load `@duoupdater/glass/base.css` instead, then add
@@ -103,7 +143,7 @@ All four surfaces support `--dg-radius`, `--dg-blur` and `--dg-tint-opacity`
 (0 to 1). Set `--dg-tint` to replace the preset color and its opacity, or
 `--dg-filter` to replace the entire filter including its blur.
 
-## Window
+## Popover panel
 
 Position the element and wrap its children in `dg-content` to keep them
 above the glass. Keep overflow visible so the filter can sample outside
@@ -113,7 +153,7 @@ the window. Clip scrolling content separately.
 import "@duoupdater/glass/material.css";
 import { GlassHighlights } from "@duoupdater/glass/react";
 
-export function Window({ children }: { children: React.ReactNode }) {
+export function Panel({ children }: { children: React.ReactNode }) {
   return (
     <section className="dg-window" style={{ position: "relative" }}>
       <GlassHighlights />

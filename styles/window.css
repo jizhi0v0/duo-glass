@@ -1,0 +1,276 @@
+/* The document and the sidebar meet at the divider. Only the sidebar
+   samples the desktop. Keep the large content area completely opaque. */
+:where(.dg-frame) {
+  color-scheme: light dark;
+  --dg-radius: 16px;
+  --dg-sidebar-width: 171px;
+  --dg-blur: 32px;
+  --dg-tint-opacity: .8;
+  --dg-tone: contrast(.31) saturate(5.8);
+  --dg-dark-tone: contrast(.276) brightness(.78) saturate(3.75);
+  --dg-paper: light-dark(#fff, #242222);
+  --dg-panel: light-dark(#eeecec, #292725);
+  --dg-line: light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .12));
+  --dg-title: light-dark(#4d4d4d, #e9e8e8);
+  --dg-icon: light-dark(#000, #fff);
+  --dg-muted: light-dark(#acacac, #757373);
+  --dg-selected: light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .11));
+  --dg-shadow: light-dark(rgb(0 0 0 / .4), rgb(0 0 0 / .7));
+  --dg-stroke: light-dark(rgb(0 0 0 / .21), rgb(0 0 0 / .93));
+  --dg-inner-stroke: light-dark(transparent, rgb(255 255 255 / .1));
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(.dg-frame:not([data-appearance="light"])) {
+    --dg-tint-opacity: .5;
+    --dg-tone: var(--dg-dark-tone);
+  }
+}
+
+:where(.dg-frame[data-appearance="light"]) { color-scheme: light; }
+:where(.dg-frame[data-appearance="dark"]) {
+  color-scheme: dark;
+  --dg-tint-opacity: .5;
+  --dg-tone: var(--dg-dark-tone);
+}
+
+.dg-frame {
+  position: relative;
+  display: flex;
+  overflow: clip;
+  border-radius: var(--dg-radius);
+  box-shadow:
+    0 0 0 .5px var(--dg-stroke),
+    0 0 1.5px rgb(0 0 0 / .08),
+    0 18px 40px var(--dg-shadow);
+  color: var(--dg-icon);
+  font: 13px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: auto;
+}
+
+/* Continuous corners flatten gradually where they meet the straight edge. */
+@supports (corner-shape: superellipse(1.4)) {
+  .dg-frame {
+    border-radius: calc(var(--dg-radius) * 1.25);
+    corner-shape: superellipse(1.4);
+  }
+}
+
+.dg-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  corner-shape: inherit;
+  box-shadow: inset 0 0 0 1px var(--dg-inner-stroke);
+}
+
+.dg-frame[data-inactive] {
+  --dg-panel: light-dark(#f3f2f1, #292725);
+  --dg-title: light-dark(#bfbfbf, #605e5e);
+  --dg-icon: light-dark(#a09f9f, #727070);
+  --dg-muted: light-dark(#acacac, #656363);
+  --dg-shadow: light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .4));
+  --dg-stroke: light-dark(rgb(0 0 0 / .19), rgb(0 0 0 / .83));
+  --dg-inner-stroke: light-dark(transparent, rgb(255 255 255 / .08));
+  box-shadow:
+    0 0 0 .5px var(--dg-stroke),
+    0 0 1.5px rgb(0 0 0 / .08),
+    0 8px 16px var(--dg-shadow);
+}
+
+.dg-sidebar {
+  box-sizing: border-box;
+  position: relative;
+  flex: 0 0 var(--dg-sidebar-width);
+  min-width: 0;
+  padding-top: 52px;
+  border-top-left-radius: inherit;
+  border-bottom-left-radius: inherit;
+  corner-shape: inherit;
+  background: var(--dg-panel);
+}
+
+.dg-sidebar + .dg-main {
+  position: relative;
+  box-shadow: -.5px 0 var(--dg-line);
+}
+
+/* The wallpaper shows through along the three outer edges. Fade to the
+   opaque panel colour inward, leaving sidebar content at full contrast. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (mask-composite: intersect) {
+  .dg-sidebar {
+    background: light-dark(
+      rgb(255 253 253 / var(--dg-tint-opacity)),
+      rgb(5 0 0 / var(--dg-tint-opacity))
+    );
+    -webkit-backdrop-filter: blur(var(--dg-blur)) var(--dg-tone);
+    backdrop-filter: blur(var(--dg-blur)) var(--dg-tone);
+  }
+
+  .dg-sidebar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    corner-shape: inherit;
+    background: var(--dg-panel);
+    --fade: transparent, #0005 14px, #000a 36px, #000d 64px, #000f 160px;
+    mask: linear-gradient(to right, var(--fade)),
+          linear-gradient(var(--fade)),
+          linear-gradient(to top, var(--fade));
+    mask-composite: intersect;
+  }
+
+  :where(.dg-frame[data-inactive]) .dg-sidebar {
+    --dg-tone: saturate(.6);
+    background: color-mix(in srgb, var(--dg-panel) 98%, transparent);
+  }
+}
+
+.dg-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dg-paper);
+}
+
+.dg-body {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+
+.dg-toolbar {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 52px;
+  gap: 8px;
+  padding: 8px;
+  color: var(--dg-title);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dg-lights + .dg-main > .dg-toolbar { padding-left: 96px; }
+
+.dg-frame[data-inactive] .dg-toolbar {
+  background: light-dark(#fff, #2b2a29);
+  box-shadow: 0 .5px var(--dg-line);
+}
+
+.dg-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 36px;
+  border-radius: 999px;
+  color: var(--dg-icon);
+  background: linear-gradient(light-dark(#fefefe, #4d4b4b), light-dark(#f9f8f8, #413f3e) 25%, light-dark(#fdfdfd, #424040) 78%, light-dark(#fdfdfd, #4b4949));
+  box-shadow:
+    0 0 0 .5px light-dark(rgb(0 0 0 / .105), transparent),
+    inset 0 .75px 1px light-dark(white, rgb(255 255 255 / .3)),
+    inset 0 -.5px 1px light-dark(white, rgb(255 255 255 / .23)),
+    0 7px 11px rgb(0 0 0 / .015);
+}
+
+.dg-frame[data-inactive] .dg-toolbar-group {
+  background: light-dark(#ececec, #3f3d3d);
+  box-shadow: 0 0 0 .5px light-dark(#d1d1d1, #1d1c1c);
+}
+
+/* The lights are chrome, with no OS-level actions. */
+.dg-lights {
+  position: absolute;
+  z-index: 1;
+  top: 19px;
+  left: 19px;
+  display: flex;
+  gap: 9px;
+}
+
+.dg-lights span {
+  width: 14px;
+  height: 14px;
+  position: relative;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 50% 56% at 50% 81%, var(--bottom) 16%, transparent),
+    linear-gradient(var(--top) 24%, light-dark(var(--bottom), var(--top)) 86%);
+  box-shadow:
+    inset 0 1px 1px light-dark(rgb(0 0 0 / .04), rgb(255 255 255 / .58)),
+    inset 0 -1px 1px light-dark(rgb(0 0 0 / .055), rgb(255 255 255 / .55)),
+    0 1px 2px var(--glow, transparent);
+}
+
+.dg-lights span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 .55px var(--ring);
+  mask: linear-gradient(transparent, black 43% 57%, transparent);
+}
+
+.dg-lights span:first-child {
+  --top: light-dark(#ff6f65, #f65247);
+  --bottom: light-dark(#f48981, #ef6a60);
+  --ring: light-dark(#c40a0c, transparent);
+  --glow: light-dark(rgb(255 70 60 / .1), transparent);
+  color: #b60100;
+}
+.dg-lights span:nth-child(2) {
+  --top: light-dark(#fbba29, #fbb400);
+  --bottom: light-dark(#ffd243, #ffcf30);
+  --ring: light-dark(#ac4312, transparent);
+  --glow: light-dark(rgb(245 177 0 / .09), transparent);
+  color: #d05b00;
+}
+.dg-lights span:last-child {
+  --top: light-dark(#63ce30, #02bc02);
+  --bottom: light-dark(#97d975, #50c23b);
+  --ring: light-dark(#09530a, transparent);
+  --glow: light-dark(rgb(38 157 0 / .08), transparent);
+  color: #006700;
+}
+
+.dg-frame[data-inactive] .dg-lights:not(:hover) span {
+  --top: light-dark(#e9e8ec, #525051);
+  --bottom: light-dark(#ecedef, #494747);
+  --ring: light-dark(#a5a6ab, transparent);
+  --glow: transparent;
+}
+
+.dg-lights svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  visibility: hidden;
+}
+.dg-lights span:not(:last-child) svg {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.dg-lights:hover svg { visibility: visible; }
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .dg-sidebar {
+    background: var(--dg-panel);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .dg-sidebar::before { display: none; }
+}
+
+@media (forced-colors: active) {
+  .dg-frame, .dg-toolbar-group { outline: 1px solid CanvasText; }
+  .dg-sidebar { border-right: 1px solid CanvasText; }
+  .dg-lights span { border: 1px solid CanvasText; }
+}

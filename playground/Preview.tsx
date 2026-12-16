@@ -5,17 +5,17 @@ import { shapeCallout } from "@duoupdater/glass/callout";
 import { GlassHighlights } from "@duoupdater/glass/react";
 import { WallpaperRefraction, type RefractionBounds } from "@duoupdater/glass/refraction";
 
-export type Material = "window" | "field" | "menu" | "callout";
-export type Values = Partial<Record<"blur" | "radius" | "tint-opacity" | "diffusion", number>>;
+export type Material = "window" | "field" | "menu" | "callout" | "frame";
+export type Values = Partial<Record<"blur" | "radius" | "tint-opacity" | "diffusion" | "sidebar-width", number>>;
 export type Settings = Partial<Record<Material, Values>> & { offset?: number; highlights?: boolean };
 
 export function variables(values: Values = {}) {
   return Object.fromEntries(Object.entries(values).map(([key, value]) => [
-    `--dg-${key}`, key === "blur" || key === "radius" ? `${value}px` : String(value),
+    `--dg-${key}`, key === "tint-opacity" || key === "diffusion" ? String(value) : `${value}px`,
   ]));
 }
 
-const wallpapers = [
+export const wallpapers = [
   { id: "iris", name: "Iris", category: "Abstract" },
   { id: "fjord", name: "Fjord", category: "Landscape" },
   { id: "ember", name: "Ember", category: "Gradient" },
@@ -50,15 +50,16 @@ function Callout({ anchor, values }: { anchor: RefObject<HTMLButtonElement | nul
   );
 }
 
-export function Preview({ material, select, settings }: {
+export function Preview({ material, select, settings, wallpaper, setWallpaper }: {
   material: Material;
   select: (material: Material) => void;
   settings: Settings;
+  wallpaper: typeof wallpapers[number];
+  setWallpaper: (item: typeof wallpapers[number]) => void;
 }) {
   const panel = useRef<HTMLElement>(null);
   const sort = useRef<HTMLButtonElement>(null);
   const info = useRef<HTMLButtonElement>(null);
-  const [wallpaper, setWallpaper] = useState(wallpapers[0]);
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<typeof orders[number]>("Default");
   const [bounds, setBounds] = useState<RefractionBounds>();

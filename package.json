@@ -1,7 +1,7 @@
 {
   "name": "@duoupdater/glass",
-  "version": "0.1.3",
-  "description": "Glass materials for HTML popovers, with optional React highlights and wallpaper refraction",
+  "version": "0.2.0",
+  "description": "Glass materials for HTML popovers and desktop windows, with optional React components",
   "license": "MIT",
   "homepage": "https://duoupdater.app/duoglass",
   "repository": {
@@ -36,6 +36,11 @@
       "types": "./styles/css.d.ts",
       "default": "./styles/dark.css"
     },
+    "./window.css": {
+      "types": "./styles/css.d.ts",
+      "default": "./styles/window.css"
+    },
+    "./window": "./dist/Window.js",
     "./callout": "./dist/callout.js",
     "./react": "./dist/GlassHighlights.js",
     "./refraction": "./dist/WallpaperRefraction.js"
