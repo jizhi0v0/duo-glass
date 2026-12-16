@@ -290,3 +290,9 @@ coordinates are in points from the grid's top left and exclude shadows.
 - In WebKit, the 2038 × 1182 crop of Documents in front matched the local
   build and stayed identical after Escape. Also checked drag cancellation,
   full-screen exit, minimize and restore, and keyboard navigation.
+- [ ] **WebKit startup.** A repeat run hit a blank editor when the script
+  accessed the dark stylesheet before it was available. Delaying `dark.css`
+  by 270 ms reproduced the failure locally with both site snapshots
+  (`7e0fb3f` and `64ddf50`), on a cold load and after cache revalidation.
+  Check that the preview opens and the inspector reads the correct values
+  when either stylesheet arrives last.
