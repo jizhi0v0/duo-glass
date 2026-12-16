@@ -27,7 +27,8 @@ button {
 button:hover:enabled { background-color: rgb(128 128 144 / .12); }
 button:active:enabled { opacity: .75; }
 button:disabled { opacity: .48; cursor: default; }
-:focus-visible { outline: 3px solid #589aff; outline-offset: 2px; }
+:focus-visible,
+:where(.finder-stage:not([data-pointer-focus])) :focus { outline: 3px solid #589aff; outline-offset: 2px; }
 button.primary {
   height: 38px;
   padding: 0 17px;
@@ -92,10 +93,11 @@ h1 span:last-child {
   box-shadow: inset 0 1px 3px #fff8, 0 2px 6px #3012b128;
 }
 .workspace {
+  --canvas-height: clamp(660px, 100svh - 124px, 1000px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(310px, 26vw, 365px);
   gap: 24px;
-  min-height: clamp(660px, 100svh - 124px, 1000px);
+  min-height: var(--canvas-height);
   margin-bottom: 36px;
 }
 .canvas { position: relative; min-width: 0; }
@@ -236,7 +238,7 @@ h1 span:last-child {
 .segments { padding: 3px; display: inline-flex; background: #eff0f4; border-radius: 10px; }
 .segments button { color: var(--muted); min-width: 34px; height: 28px; padding: 0 9px; border-radius: 7px; }
 .segments button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #151b3a21; color: #161822; }
-.scenes { display: grid; grid-template-columns: 1fr 1fr; margin: 18px 0; }
+.scenes { display: grid; grid-template-columns: repeat(3, 1fr); margin: 18px 0; }
 .scenes button { height: 32px; }
 .backdrops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 22px 0 26px; }
 .backdrops .swatch { width: 100%; height: 42px; }

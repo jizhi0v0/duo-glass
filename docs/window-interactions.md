@@ -2,9 +2,9 @@
 
 Updated 2026-12-16 · [Published Playground](https://duoupdater.app/duoglass#window)
 
-**Progress** · P0 is implemented and verified in the Playground and site
-snapshot. P1 has a [two-window reference](#p1-reference). Next, reproduce
-the two stacking orders in the Playground.
+**Progress** · P0 is live (`07ae4fb` in DuoGlass, `7e0fb3f` on the site).
+P1 steps 4 and 5 are verified locally in the Playground and site snapshot.
+Next, measure an empty System Settings shell in the VM for P2.
 
 Use an empty Finder window as the reference. Keep the document and sidebar
 empty while we work on the frame. Check each interaction in a macOS VM, then
@@ -35,11 +35,11 @@ moving to the next step. Keep recordings and machine details out of the repo.
 
 ## P1 · Window management
 
-4. [ ] **Stacking and focus.** Reproduce two overlapping windows, front-to-back
+4. [x] **Stacking and focus.** Reproduce two overlapping windows, front-to-back
    ordering, inactive controls, shadows and sampling at the overlap.
    - [x] Record the two-window Finder reference in the VM.
-   - [ ] Add the second window to the Playground and compare both orders.
-5. [ ] **Window controls.** Capture the traffic lights, opening and dismissal.
+   - [x] Add the second window to the Playground and compare both orders.
+5. [x] **Window controls.** Capture the traffic lights, opening and dismissal.
    Define reversible actions inside the preview and a way to reopen the window.
    Keep browser and OS windows untouched.
 
@@ -107,14 +107,15 @@ from a deployed version.
 
 ### Intentional differences
 
-The Playground keeps an 8 px margin so all edges remain reachable. It
-relaxes size limits for small screens and widens the touch targets. The
-sample lights and toolbar groups still have no actions. Dragging, resizing
-and the divider live in the Playground. The public Window API is unchanged.
+In windowed mode the Playground keeps an 8 px margin so all edges remain
+reachable. It relaxes size limits for small screens and widens the touch
+targets. The sample toolbar groups have no actions. The Playground owns
+gestures and window management. The library's default lights remain
+decorative. The optional `lights` slot lets a host supply its own controls.
 
 ### Repeat the checks
 
-1. Run `node --test playground/windowLayout.test.mjs` with a Node version
+1. Run `node --test playground/*.test.mjs` with a Node version
    that can import TypeScript. Then run `npm run playground` and open
    [the local Window scene](http://127.0.0.1:4173/#window).
 2. Move the frame across Grid, shrink it from each edge and corner, and
@@ -127,9 +128,21 @@ and the divider live in the Playground. The public Window API is unchanged.
    With a manually placed 316 × 400 frame, switch to a narrow viewport,
    show the sidebar and return to desktop. Expect height 400, the previous
    right edge if space permits, and the remembered split.
-4. In the site checkout run `npm run sync:playground` and `npm run build`.
-   Check the local production server at `/duoglass#window` and
-   `/zh-hans/duoglass#window`.
+4. Open [Stack](http://127.0.0.1:4173/#stack). Hold down on the exposed
+   Documents page and check that it covers the Archive lights before you
+   release. Raise Archive by dragging its exposed lower corner. Make the
+   sidebars different widths, then check Export in both orders. Click the
+   wallpaper and verify both frames dim without changing places. Recover a
+   covered window with **Front**. Reset should restore Archive in front.
+5. Press the rear red button and release outside. Try yellow, restore from
+   the thumbnail, then dismiss both windows. Check that both can be brought
+   back in either order. Repeat by keyboard. Check green and Escape, then
+   Option-click green twice without moving the window. Interrupt a resize
+   with yellow and reverse a fold before it reaches the thumbnail. Repeat
+   with reduced motion enabled.
+6. In the site checkout run `npm run sync:playground` and `npm run build`.
+   Check both `#window` and `#stack` on the local production server at
+   `/duoglass` and `/zh-hans/duoglass`.
 
 ### P1 reference
 
@@ -151,6 +164,113 @@ coordinates are in points from the grid's top left and exclude shadows.
   both frames in the same order with neither active. Keep the OS desktop
   action separate from the Playground's focus behavior.
 
-**Next step** · Recreate this pair in the Playground. Check that changing
-the front window preserves both frames and that only the front window
-samples the obscured window. Leave the lights decorative until step 5.
+### 2026-12-16 · P1 step 4 in the local Playground
+
+- **Stack** starts with the two frames above. A primary press raises a frame
+  immediately, including when the same gesture moves it or adjusts an edge
+  or divider. Each window keeps its own split and appearance edits. Export
+  follows the front window. The single-window preview keeps its own layout.
+- In the VM, Safari used the 1120 × 660 pt grid at 2×. Matched both stacking
+  orders, the press before release, the dimmed pair and the change in shadow.
+  Archive's sidebar picked up the wallpaper below Documents and was nearly
+  neutral over its white page. Checked both light and dark appearances.
+- Checked 857 frames of a Safari recording through two moves and several
+  changes of focus. Four fixed samples inside the sidebars stayed below one
+  grayscale level of grid contrast, compared with about 26 on the exposed
+  grid. At a fifth sample the moving bottom edge crossed the measurement
+  line. Inspection showed the frame and its shadow crossing the sidebar.
+- In the full Safari editor, adjusted Documents to 220 px and Archive to
+  129 px using their exposed dividers. Verified the widths in CSS and JSON
+  after switching with **Front**. Reset returned the split to 169 px.
+- Chromium and WebKit checked long titles, keyboard focus, pointer capture,
+  cancellation, sidebar controls, exported presets, scene history and all
+  825 stage widths from 296 through 1120 px. Both the picker and Tab
+  followed by Enter or Space could raise a fully covered window.
+  Checked direct entry at
+  `#stack` in all 11 locales and followed the English and Chinese home links.
+  Chromium touch emulation also covered two fingers and simultaneous mouse
+  and touch input. Physical touch hardware remains untested.
+- At 1590 × 894 and 2×, compared the Window and Popover canvases with the
+  published P0 assets. Seven matching views in each browser had no changed
+  pixels. The inspector now has a third scene button.
+
+### 2026-12-16 · Step 5 reference, macOS 27.2 at 2×
+
+- The three centers are 26, 49 and 72 pt from the left, 26 pt down.
+  Hovering the group shows all three marks. Pressing red and releasing
+  outside cancels. Closing or minimizing the rear window leaves the front
+  window in place. Restoring from the Dock brings the restored frame forward.
+- **Close.** The frame fades and contracts slightly around its center over
+  about 0.1 s. Reopening the same folder preserves its bounds. The first
+  visible frame was already opaque at about 98% size. It settled with a
+  small overshoot in about a quarter second.
+- **Minimize.** With the Dock at the bottom, the lower edge starts bending
+  first. The top begins to descend about a quarter of the way through the
+  roughly 0.45 s motion. The two sides curve toward the thumbnail. Restoring
+  follows the same path in reverse.
+- **Green.** Entering and leaving full screen took about 0.4–0.45 s. Moving
+  to the top revealed the lights with yellow disabled and the green arrows
+  pointing inward. Option changed green to a plus. With Option held through
+  release, the 920 × 436 pt frame fitted the empty folder at about 486 × 252
+  pt, keeping the top left fixed. A second Option-click restored the original
+  frame. Each resize took about 0.35 s.
+- Moving the fitted Finder window by its title changed the result of the next
+  Option-click. It stayed at the new position and small size. Without that
+  intervening drag, Option-click restored the previous dimensions.
+- When both windows were inactive, closing or minimizing the one in front
+  left the other dim. Restoring the minimized window made it active again.
+
+### 2026-12-16 · P1 step 5 in the local Playground
+
+- In Safari in the VM, used the same 1120 × 660 pt grid at 2×. Compared
+  the lights, red fade and reopening, the two-stage curve into the thumbnail,
+  restoration, full screen and Option-fit. The preview fits to 487 × 252
+  with its 171 px sidebar. VM recordings dropped some frames, so they
+  establish the path and order of the motion but cannot verify a frame rate.
+- In the full Safari editor, moved the full-screen divider from 171 to 222 px.
+  CSS and JSON both exported 222 px and the 16 px windowed radius. Escape
+  closed Export first and exited full screen on the next press. Reopening
+  kept the split. Dismissing an inactive front window left its sibling dim.
+  With both windows gone, Export was disabled and both return buttons worked.
+- Chromium and WebKit covered keyboard and pointer actions, reduced motion,
+  restoring during a fold, changing the viewport mid-gesture and dismissing
+  a window while its sidebar or fitted size was changing. A press released
+  over a different light cancels. Touch checks used browser emulation.
+- Compared ten matching canvas states per browser at 1590 × 894 and 2×
+  against the local step 4 build. The single window, both stacking orders
+  and Popover had no changed pixels at rest.
+- Checked 24 empty canvas views in Chromium and WebKit with a mouse or
+  emulated touch. Hiding the dismissed frames with `display: none` for the
+  comparison changed no pixels after the animations settled.
+- **Check the moving outline too.** In dark Stack over Iris, minimize Archive
+  and restore it. Chrome was filtering the entire bounding box outside the
+  curve. The sidebar now masks its backdrop with the same outline used for
+  hit testing. At 1051 × 914 and 2×, compared 28 positions in each direction
+  with an identical frame that had only the moving sidebar filter disabled.
+  Outside the curve, excluding a 2 px margin, the largest channel difference
+  was 3 out of 255. Checked the sidebar and shadow in Safari in the VM over
+  dark Iris and a light grid. Also checked simultaneous folds and hit testing
+  in Chrome, WebKit and Firefox.
+- **Check Escape on the window.** Click the exposed part of Documents in
+  dark Stack. Press Escape twice, then drag the title and cancel with Escape.
+  In Safari in the VM, each 2038 × 1182 crop matched the one taken before
+  its gesture, pixel for pixel. Also checked the divider, edge resize and
+  focus transfers to and from the shelf. An ignored key during a drag leaves
+  the ring hidden. After release, an arrow key moves the frame and shows it.
+- **Check keyboard entry.** In Safari, use Command-L and return from the
+  address bar with Tab or Option-Tab. The first focused window should have
+  a ring even when only Tab's keyup reaches the page. After clicking a
+  window, switch browser tabs and back with Control-Tab and Control-Shift-Tab.
+  Releasing Control before or after Tab left the window without a ring.
+  Right-clicking another target and dismissing the menu with Escape did too.
+  Control-clicking the same keyboard-focused window or green button kept
+  its existing ring when the menu closed.
+- **Check green with both input methods.** Clicking green moves focus to
+  the window so a hidden button cannot take Enter or Space. Pressing Escape
+  restores the window without a ring. Tab to green, press Enter or Space,
+  then Escape. Keyboard focus should stay visible on green. Verified both
+  paths and Option-click followed by Option-Enter in Chrome, WebKit and Firefox.
+- Full screen fills only the preview. The two return buttons on the wallpaper
+  stand in for reopening a folder and restoring from the Dock. The green
+  button's delayed tiling menu and system-wide window actions are outside
+  this step. No file operations, OS windows or desktop spaces are controlled.

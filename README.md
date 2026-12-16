@@ -89,10 +89,25 @@ enough left to collapse it, then switch **Sidebar** on to restore its width.
 Press Escape to cancel a drag. With the frame focused, arrow keys move it
 and Shift + arrow keys resize it. Click the wallpaper to make it inactive.
 
-The Playground keeps the window's position and size when switching previews
-or appearances. Reset recenters it. Export includes the visible sidebar width
-but leaves out the window's placement on the canvas. The interaction plan
-and Finder measurements are in `docs/window-interactions.md`.
+The Playground gives the traffic lights actions inside the canvas. Red
+closes the window and yellow minimizes it. Select its name at the bottom
+right to reopen or restore it. Green fills the canvas. Move to the top
+edge to reveal the lights again, or press Escape to return. Option-click
+green to fit the empty folder and repeat to restore the previous size.
+Moving or resizing the fitted window sets a new placement.
+
+Choose **Stack** or open [two overlapping windows](http://127.0.0.1:4173/#stack).
+Press either document to bring it forward. The rear red and yellow buttons
+work without raising that window. Use **Front** to reach a covered window,
+or Tab to its frame and press Enter or Space. Tab again to reach the lights.
+Clicking the wallpaper makes both windows inactive and keeps their order.
+The inspector and Export follow the front window, even when both are inactive.
+
+Window and Stack keep separate layouts. Each frame remembers its position,
+size, sidebar and material edits when switching previews. Reset restores the
+initial arrangement. Export includes the visible sidebar width and leaves
+out placement and stacking order. See `docs/window-interactions.md` for the
+interaction plan and Finder measurements.
 
 The preview uses the package's own exports. After editing `src/`, run
 `npm run build` and refresh the page. Use `npm run playground:build` for
@@ -100,7 +115,7 @@ a static preview in `playground/out/`.
 
 Light and dark material edits are independent. The active and sidebar switches
 carry across appearances. Reset restores the current preview for this appearance.
-Reloading clears both previews. Export copies the selected surface's CSS
+Reloading clears the previews. Export copies the selected surface's CSS
 overrides or a versioned JSON preset. The JSON includes
 component options such as the popover's refraction offset or the window's
 active state. The CSS export shows the matching React options alongside it.
@@ -130,8 +145,10 @@ export function Documents() {
 Only the sidebar samples the background. Omit `Window.Sidebar` to extend the
 document across the frame. The toolbar automatically leaves space for the
 traffic lights. Wrap related controls in `Window.Group` for a rounded toolbar
-group. The lights and the sample Finder icons are decorative. The shell
-doesn't perform system window or file operations.
+group. The built-in lights are decorative. To supply your own controls,
+pass a React element as `lights`. Use a `.dg-lights` wrapper for the built-in
+position and toolbar clearance, or pass `lights={null}` to omit them. The
+host owns all actions. The shell never controls OS windows or files.
 
 The frame follows the system appearance by default. Use `appearance="light"`
 or `appearance="dark"` to pin it, and `active={false}` for the inactive look.

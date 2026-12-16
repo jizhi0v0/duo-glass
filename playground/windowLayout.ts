@@ -3,13 +3,31 @@ export type Bounds = Size & { x: number; y: number };
 export const edges = ["n", "e", "s", "w", "ne", "se", "sw", "nw"] as const;
 export type Grip = typeof edges[number] | "move" | "divider";
 export type Adjustment = { bounds: Bounds } | { sidebarWidth: number };
+export type WindowTitle = "Documents" | "Archive";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const gutter = 8;
 
+// Keep Finder's measured widths while a quarter of the stage is still
+// available for staggering. Anchor the outer edges on smaller canvases.
+function pairBounds(canvas: Size, title: WindowTitle, minWidth: number): Bounds {
+  const first = title === "Documents";
+  const sx = Math.min(1, canvas.width / 1120);
+  const sy = Math.min(1, canvas.height / 660);
+  const width = clamp(Math.round(canvas.width * .75), minWidth, first ? 731 : 738);
+  const margin = Math.min((canvas.width - width) / 3, (canvas.width - 1120 * sx) / 2 + (first ? 44 : 47) * sx);
+  return {
+    x: Math.round(first ? margin : canvas.width - width - margin),
+    y: Math.round((canvas.height - 660 * sy) / 2 + (first ? 52 : 177) * sy),
+    width, height: Math.round((first ? 383 : 377) * sy),
+  };
+}
+
 // Finder reserves 316 pt for the document plus the visible sidebar.
 // Relax these minima on a canvas too small for the default window.
-export function windowLayout(canvas: Size, placement: Bounds | null, sidebar: boolean, preferred?: number) {
+export function windowLayout(
+  canvas: Size, placement: Bounds | null, sidebar: boolean, preferred?: number, pair?: WindowTitle, fullscreen = false,
+) {
   const width = Math.min(920, Math.round(canvas.width - clamp(canvas.width * .2 - 100, 32, 80)));
   const height = Math.min(436, canvas.height - 88);
   const right = canvas.width - gutter;
@@ -21,19 +39,20 @@ export function windowLayout(canvas: Size, placement: Bounds | null, sidebar: bo
   const frameMin = sidebar ? minMain + minSidebar : Math.min(316, minMain + 88);
   // Leave at least one toolbar height of travel on a short canvas.
   const minHeight = Math.min(height - 52, 252);
+  const defaultSidebar = clamp(width - 222, 96, pair ? 169 : 171);
+  const initial = placement ?? (pair && pairBounds(canvas, pair, minMain + defaultSidebar));
   const automatic = Math.max(width, minMain + minSidebar);
-  const w = clamp(placement?.width ?? automatic, frameMin, right - gutter);
+  const w = fullscreen ? canvas.width : clamp(initial?.width ?? automatic, frameMin, right - gutter);
   // Appearance changes and divider edits fit the existing frame. A hidden
   // sidebar keeps its preferred width so reopening can make room for it.
   const maxSidebar = w - minMain;
   const limit = sidebar ? maxSidebar : right - gutter - minMain;
-  const defaultSidebar = clamp(width - 222, 96, 171);
   const sidebarWidth = clamp(preferred ?? defaultSidebar, minSidebar, limit);
   const minWidth = sidebar ? minMain + sidebarWidth : frameMin;
-  const h = clamp(placement?.height ?? height, minHeight, bottom - gutter);
-  const x = placement?.x ?? Math.round((canvas.width - w) / 2);
-  const y = placement?.y ?? Math.round((canvas.height - h) / 2);
-  const bounds = {
+  const h = clamp(initial?.height ?? height, minHeight, bottom - gutter);
+  const x = initial?.x ?? Math.round((canvas.width - w) / 2);
+  const y = initial?.y ?? Math.round((canvas.height - h) / 2);
+  const bounds = fullscreen ? { x: 0, y: 0, ...canvas } : {
     x: clamp(x, gutter, right - w), y: clamp(y, gutter, bottom - h), width: w, height: h,
   };
   return { bounds, minWidth, minHeight, right, bottom, sidebarWidth, minSidebar, maxSidebar, defaultSidebar };

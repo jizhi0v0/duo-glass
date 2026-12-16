@@ -1,14 +1,24 @@
 .controls .backdrops { margin-bottom: 16px; }
+.window-picker { font-weight: 520; margin-bottom: 12px; }
+.window-picker button { font-size: 13px; }
+.window-picker ~ .slider { margin-top: 14px; row-gap: 8px; }
+.controls:has(.window-picker) label + .row { margin-top: 12px; }
 .window-help { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
-/* Slider rows can disappear while the user drags the split on a sticky canvas. */
+/* Raising another window or dragging the divider can remove slider rows.
+   Keep the stage and the scroll position stable throughout a grab. */
+@media (width > 760px) {
+  .canvas:has(.finder-stage) { height: var(--canvas-height); }
+}
 .controls:has(.window-help) { overflow-anchor: none; }
 
 .finder-window {
   position: absolute;
+  z-index: 0;
   border-radius: 16px;
   user-select: none;
   -webkit-user-select: none;
 }
+.finder-window[data-front="true"] { z-index: 1; }
 
 @property --finder-open {
   syntax: "<number>";
@@ -182,4 +192,126 @@
 }
 @container finder (max-width: 117px) {
   .finder-toolbar .finder-search { display: none; }
+}
+
+.finder-window[inert] { visibility: hidden; }
+/* Let the desktop disappear behind the expanding frame before hiding it. */
+.finder-stage:has([data-fullscreen][data-motion]) .finder-window[inert]:not([data-hidden]) { visibility: visible; }
+.finder-window[data-fullscreen] .dg-frame { border-radius: 0; box-shadow: none; }
+.finder-window[data-fullscreen] .dg-sidebar { background-color: var(--dg-panel); }
+.finder-window[data-fullscreen] .finder-toolbar { box-shadow: 0 .5px var(--dg-line); }
+@media (prefers-reduced-motion: no-preference) {
+  .finder-window[data-fullscreen]:not([inert]) .dg-sidebar { transition: background-color .4s; }
+}
+.finder-window[data-fullscreen] .dg-lights span:nth-child(2) {
+  --top: light-dark(#e9e8ec, #525051);
+  --bottom: light-dark(#ecedef, #494747);
+  --ring: light-dark(#a5a6ab, transparent);
+  --glow: transparent;
+}
+.finder-window[data-fullscreen] .dg-lights span:nth-child(2) svg { display: none; }
+.finder-stage .finder-window .dg-lights button {
+  position: absolute;
+  inset: -4px;
+  padding: 4px;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 1;
+  touch-action: manipulation;
+}
+.finder-window .dg-lights span:has(button:active:enabled:hover) { filter: brightness(.84); }
+.finder-stage[data-pointer-focus] :focus-visible { outline: none; }
+.finder-stage:not([data-pointer-focus]) .dg-lights:focus-within svg { visibility: visible; }
+/* A touch can leave the group's hover state set after the window closes. */
+.finder-window[inert] .dg-lights svg { visibility: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .finder-window[data-fullscreen] .dg-lights { opacity: 0; }
+  .finder-window[data-fullscreen]:has(.finder-toolbar:hover, [data-grip=move]:hover, .dg-lights:hover) .dg-lights,
+  .finder-stage:not([data-pointer-focus]) .dg-lights:focus-within { opacity: 1; }
+}
+
+.finder-stage .finder-shelf {
+  position: absolute;
+  z-index: 2;
+  color: light-dark(#1a1920, white);
+  font-size: 12px;
+  font-weight: 550;
+  border-radius: 12px;
+  background: light-dark(#ffffffdc, #28262ad9);
+  border: 1px solid #fff5;
+  box-shadow: 0 1px 3px #15123422, 0 7px 20px #15123428;
+  -webkit-backdrop-filter: blur(15px);
+  backdrop-filter: blur(15px);
+}
+.finder-stage .finder-shelf:has(.finder-thumbnail) { justify-content: start; padding-left: 8px; gap: 6px; }
+.finder-stage .finder-shelf:hover:enabled { background: light-dark(#fff, #39363d); }
+.finder-thumbnail {
+  flex: none;
+  height: 18px;
+  width: 28px;
+  border-radius: 3px;
+  border: 1px solid #0002;
+  background: linear-gradient(light-dark(#e8e7e7, #555) 0 100%) no-repeat light-dark(white, #242222);
+  box-shadow: 0 1px 3px #0002;
+}
+
+.finder-window[data-motion] { visibility: visible; }
+.finder-window[data-motion=departing] { z-index: 2; }
+.finder-window[data-folding] { pointer-events: none; outline: none; }
+.finder-window[data-folding] .dg-frame {
+  width: var(--fold-width);
+  height: var(--fold-height);
+  transform: translate(var(--fold-x), var(--fold-y));
+  display: block;
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+}
+.finder-window[data-folding] .dg-frame::after,
+.finder-window[data-folding] [data-grip] { display: none; }
+/* Blur the moving silhouette, then cut the interior back out. Keeping
+   the shadow separate lets the sidebar continue sampling the desktop. */
+.finder-shadow { display: none; }
+.finder-window[data-folding] .finder-shadow {
+  display: block;
+  position: absolute;
+  inset: 0;
+  filter: blur(20px);
+  clip-path: polygon(evenodd, -80px -80px, calc(100% + 80px) -80px,
+    calc(100% + 80px) calc(100% + 80px), -80px calc(100% + 80px), -80px -80px, var(--fold-outline));
+  opacity: var(--fold-alpha);
+}
+.finder-window[data-folding] .finder-shadow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateY(18px);
+  background: var(--dg-shadow);
+  clip-path: polygon(var(--fold-outline));
+}
+.finder-window[data-folding] :is(.dg-main, .dg-sidebar) {
+  /* Catch presses on the visible shape as it unfolds. */
+  pointer-events: auto;
+  position: absolute;
+  inset: 0;
+  box-shadow: none;
+}
+/* Chromium clips the sidebar paint and hit area but can filter the whole
+   bounding box. Mask the backdrop with the same live outline. */
+.finder-fold-mask { position: absolute; }
+.finder-window[data-folding] .finder-fold-mask rect {
+  width: var(--fold-width);
+  height: var(--fold-height);
+}
+.finder-window[data-folding] :is(.dg-sidebar, .finder-fold-mask rect) {
+  clip-path: polygon(var(--fold-outline));
+}
+.finder-window[data-folding] .dg-sidebar { mask-image: var(--fold-mask); }
+.finder-window[data-folding] .dg-main { clip-path: var(--fold-paper); }
+.finder-window[data-folding] .finder-toolbar {
+  pointer-events: none;
+  width: var(--toolbar-width);
+  margin-left: var(--toolbar-left);
+  box-shadow: none;
+  background: transparent;
 }

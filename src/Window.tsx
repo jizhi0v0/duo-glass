@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 type PartProps = ComponentPropsWithoutRef<"div">;
 
@@ -19,14 +19,16 @@ function Lights() {
   );
 }
 
-function Frame({ active = true, appearance, className, children, ...props }: PartProps & {
+function Frame({ active = true, appearance, lights = <Lights />, className, children, ...props }: PartProps & {
   active?: boolean;
   appearance?: "light" | "dark";
+  /** Replace the decorative traffic lights with host-provided controls. */
+  lights?: ReactNode;
 }) {
   return (
     <div {...props} className={className ? `dg-frame ${className}` : "dg-frame"}
       data-appearance={appearance} data-inactive={!active || undefined}>
-      <Lights />
+      {lights}
       {children}
     </div>
   );

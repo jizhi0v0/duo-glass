@@ -6,6 +6,30 @@ import { adjust, restoreSidebar, windowLayout } from "./windowLayout.ts";
 const canvas = { width: 1120, height: 660 };
 const initial = windowLayout(canvas, null, true);
 
+test("the pair matches the measured Finder frames and sidebar widths", () => {
+  const documents = windowLayout(canvas, null, true, undefined, "Documents");
+  const archive = windowLayout(canvas, null, true, undefined, "Archive");
+  assert.deepEqual(documents.bounds, { x: 44, y: 52, width: 731, height: 383 });
+  assert.deepEqual(archive.bounds, { x: 335, y: 177, width: 738, height: 377 });
+  assert.equal(documents.sidebarWidth, 169);
+  assert.equal(archive.sidebarWidth, 169);
+});
+
+test("the pair keeps a visible strip of each window on small canvases", () => {
+  for (const size of [{ width: 246, height: 330 }, { width: 366, height: 398 }, { width: 640, height: 660 }]) {
+    const [first, second] = ["Documents", "Archive"].map(title => {
+      const shown = windowLayout(size, null, true, undefined, title);
+      assert.deepEqual(windowLayout(size, null, false, undefined, title).bounds, shown.bounds);
+      assert.ok(shown.bounds.x >= 8 && shown.bounds.x + shown.bounds.width <= size.width - 8);
+      assert.ok(shown.bounds.y >= 8 && shown.bounds.y + shown.bounds.height <= size.height - 8);
+      return shown.bounds;
+    });
+    assert.ok(first.y + 52 <= second.y);
+    assert.ok(first.y + first.height > second.y);
+    assert.ok(first.y + first.height + 52 <= second.y + second.height);
+  }
+});
+
 test("shrinking from each corner leaves the opposite corner in place", () => {
   const { x, y, width, height } = initial.bounds;
   for (const [corner, dx, dy] of [

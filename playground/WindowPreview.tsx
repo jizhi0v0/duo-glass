@@ -1,8 +1,11 @@
 import { Window } from "@duoupdater/glass/window";
 import "@duoupdater/glass/window.css";
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { variables, type Settings } from "./Preview";
-import { adjust, edges, type Adjustment, type Grip, type Layout } from "./windowLayout";
+import { useCallback, useId, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { variables } from "./Preview";
+import { WindowLights } from "./WindowLights";
+import { useWindowMotion } from "./useWindowMotion";
+import type { PreviewFrame } from "./useWindowScene";
+import { adjust, edges, type Adjustment, type Grip, type Layout, type WindowTitle } from "./windowLayout";
 import "./window-preview.css";
 
 function Grid() {
@@ -26,14 +29,14 @@ function Magnifier() {
 
 // Keep Finder-specific icons out of the reusable frame. The toolbar is a
 // visual sample, with no file selection or filesystem actions behind it.
-function FinderToolbar() {
+function FinderToolbar({ title }: { title: string }) {
   return (
     <Window.Toolbar className="finder-toolbar" aria-hidden="true">
       <Window.Group className="finder-history">
         <span><svg viewBox="0 0 20 20"><path d="m13 3.75-6.4 6.1L13 16.3" /></svg></span>
         <span><svg viewBox="0 0 20 20"><path d="m7 3.75 6.4 6.1L7 16.3" /></svg></span>
       </Window.Group>
-      <span className="finder-title">Documents</span>
+      <span className="finder-title">{title}</span>
       <Window.Group className="finder-views">
         <span className="chosen"><Grid /></span>
         <span>
@@ -87,34 +90,32 @@ function FinderToolbar() {
   );
 }
 
-type Drag = { id: number; grip: Grip; x: number; y: number; start: Layout; splitOffset: number };
+type Grab = { title: WindowTitle; id: number; grip: Grip; x: number; y: number; start: Layout; splitOffset: number };
+export type Drag = { grab: Grab; draft: Adjustment | null };
 
-export function WindowPreview({ settings, mode, wallpaper, active, sidebar, layout, activate, preview, commit }: {
-  settings: Settings;
+export function WindowPreview({ item, mode, active, covered, setDrag }: {
+  item: PreviewFrame;
   mode: "light" | "dark";
-  wallpaper: string;
   active: boolean;
-  sidebar: boolean;
-  layout: Layout;
-  activate: (active: boolean) => void;
-  preview: (adjustment: Adjustment | null) => void;
-  commit: (adjustment: Adjustment) => void;
+  covered: boolean;
+  setDrag: (drag: Drag | null) => void;
 }) {
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const { title, values, front, layout, sidebar, grab, act, commit, fullscreen, zoomed, hidden } = item;
   const { x, y, width, height } = layout.bounds;
   const frame = useRef<HTMLDivElement>(null);
-  const previous = useRef({ sidebar, x, width });
+  const foldMask = useId();
+  const departing = useWindowMotion(frame, item, active, covered);
+  const showFullscreen = fullscreen || departing?.fullscreen;
   const cancel = useCallback(() => {
-    if (!drag) return;
-    if (frame.current?.hasPointerCapture(drag.id)) frame.current.releasePointerCapture(drag.id);
+    if (!grab) return;
+    if (frame.current?.hasPointerCapture(grab.id)) frame.current.releasePointerCapture(grab.id);
     setDrag(null);
-    preview(null);
-  }, [drag, preview]);
+  }, [grab, setDrag]);
 
-  // Pointer deltas are only valid in the canvas where the drag began.
+  // Pointer deltas are only valid in the canvas where the grab began.
   useLayoutEffect(() => {
-    if (!drag) return;
-    if (layout.right !== drag.start.right || layout.bottom !== drag.start.bottom) {
+    if (!grab) return;
+    if (layout.right !== grab.start.right || layout.bottom !== grab.start.bottom) {
       cancel();
       return;
     }
@@ -124,97 +125,96 @@ export function WindowPreview({ settings, mode, wallpaper, active, sidebar, layo
       window.removeEventListener("blur", cancel);
       window.removeEventListener("scroll", cancel);
     };
-  }, [drag, layout.right, layout.bottom, cancel]);
-
-  // At minimum size the outer frame grows with the returning sidebar.
-  useLayoutEffect(() => {
-    const from = previous.current;
-    previous.current = { sidebar, x, width };
-    if (drag || !sidebar || from.sidebar || width <= from.width || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const motion = frame.current!.animate([
-      { left: `${from.x}px`, width: `${from.width}px` },
-      { left: `${x}px`, width: `${width}px` },
-    ], { duration: 230, easing: "ease-in-out" });
-    return () => motion.cancel();
-  }, [sidebar, width, x, drag]);
+  }, [grab, layout.right, layout.bottom, cancel]);
 
   function begin(event: PointerEvent<HTMLDivElement>) {
-    if (drag || !event.isPrimary || event.button !== 0) return;
-    activate(true);
+    if (grab || frame.current?.hasAttribute("data-folding") || !event.isPrimary || event.button !== 0) return;
     const target = event.target as Element;
-    if (target.closest(".dg-toolbar-group, .dg-lights")) return;
+    if (target.closest(".dg-lights")) return;
+    act("focus");
+    if (target.closest(".dg-toolbar-group")) return;
     const handle = target.closest<HTMLElement>("[data-grip]");
     const grip = handle?.dataset.grip as Grip | undefined;
+    if (fullscreen && grip !== "divider") return;
     if (!grip && !target.closest(".finder-toolbar")) return;
     // When the whole frame is growing, its edges are still moving. Let
     // that one transition settle before accepting a new grab.
     if (event.currentTarget.getAnimations().length) return;
     let splitOffset = 0;
+    let draft: Adjustment | null = null;
     if (grip === "divider" && handle?.parentElement?.getAnimations().length) {
       // Keep the grab point distinct from the saved width during a reveal.
       const rect = handle.getBoundingClientRect();
       const visible = Math.round(rect.left + rect.width / 2 - event.currentTarget.getBoundingClientRect().left);
       if (visible < layout.minSidebar) return;
       splitOffset = visible - layout.sidebarWidth;
-      preview({ sidebarWidth: visible });
+      draft = { sidebarWidth: visible };
     }
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ id: event.pointerId, grip: grip ?? "move", x: event.clientX, y: event.clientY, start: layout, splitOffset });
+    setDrag({
+      grab: { title, id: event.pointerId, grip: grip ?? "move", x: event.clientX, y: event.clientY, start: layout, splitOffset },
+      draft,
+    });
   }
 
   function track(event: PointerEvent<HTMLDivElement>, finish: boolean) {
-    if (!drag || event.pointerId !== drag.id) return;
-    const dx = Math.round(event.clientX - drag.x);
-    const dy = Math.round(event.clientY - drag.y);
-    const next = adjust(drag.start, drag.grip, dx + drag.splitOffset, dy);
-    if (!finish) return preview(next);
+    if (!grab || event.pointerId !== grab.id) return;
+    const dx = Math.round(event.clientX - grab.x);
+    const dy = Math.round(event.clientY - grab.y);
+    const next = adjust(grab.start, grab.grip, dx + grab.splitOffset, dy);
+    if (!finish) return setDrag({ grab, draft: next });
     setDrag(null);
     // A click or vertical movement alone must not resize the sidebar.
-    if (next && (drag.grip !== "divider" || dx !== 0)) commit(next);
-    else preview(null);
+    if (next && (grab.grip !== "divider" || dx !== 0)) commit(next);
   }
 
   function interrupt(event: PointerEvent<HTMLDivElement>) {
-    if (drag?.id === event.pointerId) cancel();
+    if (grab?.id === event.pointerId) cancel();
   }
 
   function keyboard(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") cancel();
-    if (drag || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape" && grab) {
+      event.stopPropagation();
+      cancel();
+    }
+    if (event.target !== event.currentTarget || grab || event.altKey || event.ctrlKey || event.metaKey) return;
     const dx = event.key === "ArrowRight" ? 10 : event.key === "ArrowLeft" ? -10 : 0;
     const dy = event.key === "ArrowDown" ? 10 : event.key === "ArrowUp" ? -10 : 0;
-    if (!dx && !dy) return;
+    if (!dx && !dy && event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    activate(true);
+    if (event.currentTarget.hasAttribute("data-folding")) return;
+    act("focus");
+    if (fullscreen || (!dx && !dy)) return;
     const next = adjust(layout, event.shiftKey ? "se" : "move", dx, dy);
     if (next) commit(next);
   }
 
   return (
-    <section className={`stage finder-stage ${wallpaper}`} aria-label="Window preview"
-      onPointerDown={event => {
-        if (!drag && event.isPrimary && event.button === 0 && event.target === event.currentTarget) activate(false);
-      }}>
-      <div ref={frame} className="finder-window" role="group" aria-label="Documents window" aria-describedby="window-help"
-        tabIndex={0} style={{ left: x, top: y, width, height }} data-drag={drag?.grip}
-        onKeyDown={keyboard} onBlur={cancel}
-        onPointerDown={begin} onPointerMove={event => track(event, false)} onPointerUp={event => track(event, true)}
-        onPointerCancel={interrupt} onLostPointerCapture={interrupt}>
-        <Window active={active} appearance={mode} data-sidebar={sidebar}
-          style={variables({ ...settings.frame, "sidebar-width": layout.sidebarWidth })}>
-          <Window.Sidebar aria-hidden={!sidebar}>
-            <span data-grip="move" />
-          </Window.Sidebar>
-          <Window.Main>
-            <FinderToolbar />
-            <Window.Content />
-          </Window.Main>
-          <span data-grip="divider" />
-        </Window>
-        {edges.map(edge => <span key={edge} className="finder-edge" data-grip={edge} />)}
-      </div>
-    </section>
+    <div ref={frame} className="finder-window" role="group" aria-label={title + " window"} aria-describedby="window-help"
+      inert={!!hidden || covered} data-hidden={hidden} data-fullscreen={showFullscreen || undefined}
+      tabIndex={0} data-front={front} style={{ left: x, top: y, width, height }} data-drag={grab?.grip}
+      onKeyDown={keyboard} onBlur={cancel}
+      onPointerDown={begin} onPointerMove={event => track(event, false)} onPointerUp={event => track(event, true)}
+      onPointerCancel={interrupt} onLostPointerCapture={interrupt}>
+      <Window active={active || !!departing?.active} appearance={mode} data-sidebar={sidebar}
+        lights={<WindowLights title={title} front={front} fullscreen={!!showFullscreen} zoomed={zoomed} act={act} />}
+        style={variables({ ...values, "sidebar-width": layout.sidebarWidth })}>
+        <span className="finder-shadow" aria-hidden="true" />
+        <svg className="finder-fold-mask" aria-hidden="true" width="0" height="0">
+          <mask id={foldMask}><rect fill="white" /></mask>
+        </svg>
+        <Window.Sidebar aria-hidden={!sidebar} style={{ "--fold-mask": `url("#${foldMask}")` } as CSSProperties}>
+          <span data-grip="move" />
+        </Window.Sidebar>
+        <Window.Main>
+          <FinderToolbar title={title} />
+          <Window.Content />
+        </Window.Main>
+        <span data-grip="divider" />
+      </Window>
+      {!fullscreen && edges.map(edge => <span key={edge} className="finder-edge" data-grip={edge} />)}
+    </div>
   );
 }

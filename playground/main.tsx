@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { DEFAULT_OFFSET } from "@duoupdater/glass/refraction";
 import { Preview, variables, wallpapers, type Material, type Settings, type Values } from "./Preview";
 import { WindowPreview } from "./WindowPreview";
-import { restoreSidebar, windowLayout, type Adjustment, type Bounds } from "./windowLayout";
+import { useWindowScene } from "./useWindowScene";
 import "@duoupdater/glass/base.css";
 import "./playground.css";
 
@@ -20,7 +20,6 @@ const surfaces = [
 ] as const;
 
 type Mode = "light" | "dark";
-const initialWindow = { active: true, sidebar: true };
 
 function Slider({ label, value, min = 0, max, onChange, unit = "px", step = 1 }: {
   label: string;
@@ -47,7 +46,7 @@ function Export({ mode, material, values, settings, windowState, close }: {
   material: Material;
   values: Values;
   settings: Settings;
-  windowState: typeof initialWindow;
+  windowState: { active: boolean; sidebar: boolean };
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -107,42 +106,67 @@ ${properties}
   );
 }
 
-const scene = () => location.hash === "#window" ? "frame" : "window";
+const scene = () => location.hash === "#stack" ? "stack" : location.hash === "#window" ? "frame" : "window";
 
 function Playground() {
   const [mode, setMode] = useState<Mode>(() => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  const [material, setMaterial] = useState<Material>(scene);
+  const [selection, setSelection] = useState<Material | "stack">(scene);
+  const stacked = selection === "stack";
+  const material = stacked ? "frame" : selection;
+  const frame = material === "frame";
+  const windows = useWindowScene(frame, stacked, mode);
+  const { active, front } = windows;
+  const { layout, sidebar: visibleSidebar } = front;
+  const empty = frame && !!front.hidden;
   const [wallpaper, setWallpaper] = useState(wallpapers[0]);
   const [edits, setEdits] = useState<Record<Mode, Settings>>({ light: {}, dark: {} });
   const [values, setValues] = useState<Values>({});
-  const [windowState, setWindowState] = useState(initialWindow);
-  const [windowKey, setWindowKey] = useState(0);
-  const [canvas, setCanvas] = useState({ width: 1120, height: 660 });
-  const [placement, setPlacement] = useState<Bounds | null>(null);
-  const [reveal, setReveal] = useState<{ width: number; automatic: boolean } | null>(null);
-  const [draft, setDraft] = useState<Adjustment | null>(null);
   const controls = useRef<HTMLElement>(null);
   const [controlsHeight, setControlsHeight] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [pointerFocus, setPointerFocus] = useState(false);
   const settings = edits[mode];
-  const { frame: frameEdits, ...popoverEdits } = settings;
   const highlights = settings.highlights !== false;
-  const frame = material === "frame";
-  const { active, sidebar } = windowState;
-  const split = draft && "sidebarWidth" in draft ? draft.sidebarWidth : undefined;
-  const preferred = frameEdits?.["sidebar-width"];
-  // Recompute any room made for the sidebar on the current canvas. Never
-  // commit the temporary dimensions imposed by a smaller viewport.
-  const expanded = reveal && restoreSidebar(windowLayout(canvas, placement, false, reveal.width), reveal.automatic);
-  const layout = windowLayout(canvas, draft && "bounds" in draft ? draft.bounds : expanded ?? placement,
-    sidebar, split || preferred);
-  const visibleSidebar = sidebar && split !== 0;
 
   useEffect(() => {
-    const navigate = () => setMaterial(scene());
+    const navigate = () => setSelection(scene());
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
+
+  useEffect(() => {
+    if (!frame || !pointerFocus) return;
+    // Safari can send just a Tab keyup both after a browser tab switch and
+    // on entry from the address bar. Only the latter focuses a page element.
+    let focusChanged = false;
+    const focus = () => { focusChanged = true; };
+    const blur = () => { focusChanged = false; };
+    const tab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const down = event.type === "keydown";
+      if (down && !event.repeat) focusChanged = false;
+      if (focusChanged || (down && !event.ctrlKey && !event.metaKey)) setPointerFocus(false);
+    };
+    window.addEventListener("focusin", focus);
+    window.addEventListener("blur", blur);
+    window.addEventListener("keydown", tab, true);
+    window.addEventListener("keyup", tab, true);
+    return () => {
+      window.removeEventListener("focusin", focus);
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("keydown", tab, true);
+      window.removeEventListener("keyup", tab, true);
+    };
+  }, [frame, pointerFocus]);
+
+  useEffect(() => {
+    if (!frame || !front.fullscreen || exporting) return;
+    const exit = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !event.repeat) front.act("exit");
+    };
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [frame, front, exporting]);
 
   // Toggle the loaded sheet synchronously. Disabling the link itself can
   // trigger a refetch and leave the inspector one appearance behind.
@@ -150,26 +174,10 @@ function Playground() {
     document.querySelector<HTMLLinkElement>("#dark")!.sheet!.disabled = mode === "light";
   }, [mode]);
 
-  // Preserve the chosen geometry while the stage adapts to the viewport.
-  useLayoutEffect(() => {
-    if (!frame) return;
-    const element = document.querySelector<HTMLElement>(".finder-stage")!;
-    const measure = () => {
-      const { clientWidth: width, clientHeight: height } = element;
-      if (width && height) setCanvas({ width, height });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-      setDraft(null);
-    };
-  }, [frame, windowKey]);
-
   // Read the actual CSS preset, including the single-pass blur when highlights are off.
   useLayoutEffect(() => {
-    const style = getComputedStyle(document.querySelector(`.stage .dg-${material}`)!);
+    const selector = frame ? '.finder-window[data-front="true"] .dg-frame' : `.stage .dg-${material}`;
+    const style = getComputedStyle(document.querySelector(selector)!);
     const read = (key: string) => parseFloat(style.getPropertyValue("--dg-" + key));
     setValues({
       radius: read("radius"),
@@ -177,38 +185,16 @@ function Playground() {
       ...((!frame || (visibleSidebar && active)) && { "tint-opacity": read("tint-opacity") }),
       ...(material === "window" && highlights && { diffusion: read("diffusion") }),
     });
-  }, [mode, material, settings, highlights, frame, visibleSidebar, active]);
+  }, [mode, material, settings, highlights, frame, visibleSidebar, active, stacked, front.title, front.values]);
 
   const update = (patch: Settings) => setEdits({ ...edits, [mode]: { ...settings, ...patch } });
-  const change = (key: keyof Values) => (value: number) =>
-    update({ [material]: { ...settings[material], [key]: value } });
-  const commit = (adjustment: Adjustment) => {
-    setDraft(null);
-    if ("bounds" in adjustment) {
-      setPlacement(adjustment.bounds);
-      setReveal(null);
-    } else if (adjustment.sidebarWidth) change("sidebar-width")(adjustment.sidebarWidth);
-    else setWindowState({ ...windowState, sidebar: false });
-  };
-  const showSidebar = (show: boolean) => {
-    // A reveal can grow the frame, but a narrower split must not shrink it.
-    if (show && (placement || layout.sidebarWidth > layout.maxSidebar)) setReveal({
-      width: Math.max(reveal?.width ?? 0, preferred ?? 0),
-      automatic: preferred === undefined || !!reveal?.automatic,
-    });
-    setWindowState({ ...windowState, sidebar: show });
+  const change = (key: keyof Values) => (value: number) => {
+    if (frame) front.change(key, value);
+    else update({ [material]: { ...settings[material], [key]: value } });
   };
   const reset = () => {
-    const keep = frame ? popoverEdits : { frame: frameEdits };
-    setEdits({ ...edits, [mode]: keep });
-    if (frame) {
-      setWindowState(initialWindow);
-      // Start with a fresh frame, without replaying a sidebar reveal.
-      setWindowKey(key => key + 1);
-      setDraft(null);
-      setPlacement(null);
-      setReveal(null);
-    }
+    if (frame) windows.reset();
+    else setEdits({ ...edits, [mode]: {} });
   };
 
   return (
@@ -225,27 +211,71 @@ function Playground() {
             GitHub <ArrowUpRight aria-hidden="true" />
           </a>
         )}
-        <button className="reset" aria-label="Reset" title={`Reset ${frame ? "Window" : "Popover"} for this appearance`}
-          disabled={frame ? !frameEdits && !placement && !expanded && active && sidebar : !Object.keys(popoverEdits).length} onClick={reset}>
+        <button className="reset" aria-label="Reset" title={`Reset ${stacked ? "Stack" : frame ? "Window" : "Popover"} for this appearance`}
+          disabled={frame ? !windows.dirty : !Object.keys(settings).length} onClick={reset}>
           <RotateCcw /><span>Reset</span>
         </button>
-        <button className="primary" aria-label="Export" onClick={() => setExporting(true)}><CodeXml /><span>Export</span></button>
+        <button className="primary" aria-label="Export" disabled={empty} onClick={() => setExporting(true)}><CodeXml /><span>Export</span></button>
       </header>
       <div className="workspace">
         <div className="canvas" data-mode={mode} style={{ colorScheme: mode }}
           onPointerDownCapture={event => {
-            // Removing sliders mid-drag must not scroll a short page and cancel the gesture.
-            if (frame && event.isPrimary) setControlsHeight(controls.current!.getBoundingClientRect().height);
+            if (!frame || !event.isPrimary) return;
+            // A mouse and a finger can both be primary at the same time.
+            if (windows.dragging) {
+              event.preventDefault();
+              event.stopPropagation();
+              return;
+            }
+            // A right-click or Control-click can open a menu without moving focus.
+            const target = (event.target as Element).closest("button, [tabindex]");
+            const primary = event.button === 0 && !event.ctrlKey;
+            if (primary || (target && target !== document.activeElement)) setPointerFocus(true);
+            setControlsHeight(controls.current!.getBoundingClientRect().height);
           }}>
-          {frame
-            ? <WindowPreview key={windowKey} settings={settings} mode={mode} wallpaper={wallpaper.id} layout={layout}
-                active={active} sidebar={visibleSidebar} preview={setDraft} commit={commit}
-                activate={(next) => { if (next !== active) setWindowState({ ...windowState, active: next }); }} />
-            : <Preview settings={settings} material={material} select={setMaterial}
-                wallpaper={wallpaper} setWallpaper={setWallpaper} />}
+          {frame ? (
+            <section key={windows.key} className={`stage finder-stage ${wallpaper.id}`} aria-label="Window preview"
+              data-pointer-focus={pointerFocus || undefined}
+              onKeyDownCapture={event => {
+                // Holding Enter must not trigger the newly focused restore button.
+                if (event.key === "Enter" && event.repeat) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }
+              }}
+              onKeyDown={event => {
+                // Window actions consume their keys. Escape and ignored keys do not.
+                if (event.defaultPrevented) setPointerFocus(false);
+              }}
+              onClickCapture={event => {
+                // Use the actual button activation, including modified clicks.
+                if ((event.target as Element).closest("button")) setPointerFocus(event.detail !== 0);
+              }}
+              onPointerDown={event => {
+                if (active && event.isPrimary && event.button === 0 && event.target === event.currentTarget) windows.setActive(false);
+              }}>
+              {windows.frames.map(item => (
+                <WindowPreview key={item.title} item={item} mode={mode} active={active && item.front}
+                  covered={front.fullscreen && !item.front} setDrag={windows.setDrag} />
+              ))}
+              {!front.fullscreen && windows.frames.map(({ title, slot, act, hidden, layout, sidebar }) => hidden && (
+                <button type="button" key={title} tabIndex={0} className="finder-shelf" data-target={title}
+                  style={{ left: slot.x, top: slot.y, width: slot.width, height: slot.height }}
+                  aria-label={`${hidden === "closed" ? "Reopen" : "Restore"} ${title}`} onClick={() => act("focus")}>
+                  {hidden === "closed" ? <RotateCcw size={15} /> : (
+                    <span className="finder-thumbnail" style={{ backgroundSize: `${sidebar ? 100 * layout.sidebarWidth / layout.bounds.width : 0}% 100%` }} />
+                  )}
+                  {title}
+                </button>
+              ))}
+            </section>
+          ) : (
+            <Preview settings={settings} material={material} select={setSelection}
+              wallpaper={wallpaper} setWallpaper={setWallpaper} />
+          )}
         </div>
         <aside ref={controls} className="controls" aria-label="Material editor"
-          style={{ minHeight: draft ? controlsHeight : undefined }}>
+          style={{ minHeight: windows.dragging ? controlsHeight : undefined }}>
           <div className="row">
             <h2>Preview</h2>
             <div className="segments" role="group" aria-label="Appearance">
@@ -255,7 +285,8 @@ function Playground() {
           </div>
           <div className="segments scenes" role="group" aria-label="Preview">
             <button aria-pressed={!frame} onClick={() => { if (frame) location.hash = "popover"; }}>Popover</button>
-            <button aria-pressed={frame} onClick={() => { if (!frame) location.hash = "window"; }}>Window</button>
+            <button aria-pressed={frame && !stacked} onClick={() => { location.hash = "window"; }}>Window</button>
+            <button aria-pressed={stacked} title="Two overlapping windows" onClick={() => { location.hash = "stack"; }}>Stack</button>
           </div>
           {frame ? (
             <>
@@ -265,29 +296,46 @@ function Playground() {
                     aria-pressed={wallpaper === item} onClick={() => setWallpaper(item)} />
                 ))}
               </div>
-              <p className="window-help" id="window-help">Drag the title bar, edges or divider.<br />
-                Arrow keys move. Shift + arrows resize.</p>
-              <label className="row">Active window
-                <input type="checkbox" role="switch" checked={active} onChange={(e) => setWindowState({ ...windowState, active: e.target.checked })} />
-              </label>
-              <label className="row">Sidebar
-                <input type="checkbox" role="switch" checked={visibleSidebar} onChange={(e) => showSidebar(e.target.checked)} />
-              </label>
-              {visibleSidebar && layout.maxSidebar > layout.minSidebar && (
-                <Slider label="Sidebar width" value={layout.sidebarWidth} min={layout.minSidebar} max={layout.maxSidebar} onChange={change("sidebar-width")} />
+              <p className="window-help" id="window-help">
+                {empty ? "Choose a window on the wallpaper to bring it back." : front.fullscreen
+                  ? "Move to the top to show the controls. Press Escape to exit full screen."
+                  : <>Drag the title bar, edges or divider.<br />Arrows move. Shift + arrows resize.<br />Option-click green to fit or restore.</>}
+              </p>
+              {stacked && (
+                <div className="row window-picker">Front
+                  <div className="segments" role="group" aria-label="Front window">
+                    {windows.frames.map(({ title, front, hidden, act }) => (
+                      <button key={title} aria-pressed={front && !hidden} onClick={() => act("focus")}
+                        title={hidden && `${hidden === "closed" ? "Reopen" : "Restore"} ${title}`}>{title}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {!empty && (
+                <>
+                  <label className="row">Active window
+                    <input type="checkbox" role="switch" checked={active} onChange={(e) => windows.setActive(e.target.checked)} />
+                  </label>
+                  <label className="row">Sidebar
+                    <input type="checkbox" role="switch" checked={visibleSidebar} onChange={(e) => front.showSidebar(e.target.checked)} />
+                  </label>
+                  {visibleSidebar && layout.maxSidebar > layout.minSidebar && (
+                    <Slider label="Sidebar width" value={layout.sidebarWidth} min={layout.minSidebar} max={layout.maxSidebar} onChange={change("sidebar-width")} />
+                  )}
+                </>
               )}
             </>
           ) : (
             <div className="surfaces" role="group" aria-label="Material">
               {surfaces.map(([key, label, Icon]) => (
-                <button key={key} aria-pressed={key === material} onClick={() => setMaterial(key)}>
+                <button key={key} aria-pressed={key === material} onClick={() => setSelection(key)}>
                   <Icon />{label}
                 </button>
               ))}
             </div>
           )}
           <p className="opaque-note">Your display settings use opaque surfaces. You can still export the glass settings.</p>
-          {values.radius !== undefined && (
+          {!empty && !(frame && front.fullscreen) && values.radius !== undefined && (
             <>
               {values.blur !== undefined && (
                 <Slider label="Blur" value={values.blur} max={frame ? 64 : 24} step={0.5} onChange={change("blur")} />
