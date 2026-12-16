@@ -72,7 +72,7 @@ ${properties}
   }
 
   return (
-    <dialog ref={dialog} aria-label="Export material" onClose={close}>
+    <dialog className="dg-popup" ref={dialog} aria-label="Export material" onClose={close}>
       <div className="row">
         <h2>Export .dg-{material}</h2>
         <button aria-label="Close" onClick={() => dialog.current?.close()}><X size={18} /></button>

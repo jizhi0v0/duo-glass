@@ -242,6 +242,18 @@ radius and supply the bleed in pixels. The SVG mask and the outline share
 one path. The host must allow data-URL images. The caller manages dismissal,
 focus, positioning and any observers.
 
+## Opening motion
+
+Menus and callouts animate when they appear. Set the menu’s
+`transform-origin` to the trigger position. `shapeCallout` sets it at the
+pointer tip, including when the pointer is constrained by a corner.
+
+Add `dg-popup` to a window or dialog when opening it to use the same
+250ms scale and 120ms fade. Remove the class on close if the element
+stays mounted. The fade runs on the pseudo-elements and direct children,
+so wrap content that has its own animations. With reduced motion enabled,
+the surfaces appear immediately.
+
 ## Rendering limits
 
 - The default material follows the system's light and dark appearances. The

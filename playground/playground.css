@@ -200,7 +200,13 @@ h1 span:last-child {
   max-height: 148px;
 }
 .dg-menu, .dg-callout { position: absolute; z-index: 1; top: 53px; }
-.dg-menu { right: 12px; width: 166px; padding: 6px; }
+.dg-menu {
+  right: 12px;
+  width: 166px;
+  padding: 6px;
+  /* Align with the centre of the 28px sort button inside the 16px padding. */
+  transform-origin: calc(100% - 18px) top;
+}
 .dg-menu > div, .dg-callout > div { position: relative; }
 .dg-menu strong { font-size: 12px; display: block; padding: 5px 30px; opacity: .7; }
 .dg-menu button {

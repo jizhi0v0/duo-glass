@@ -15,6 +15,7 @@ export function shapeCallout(surface: HTMLElement, outline: SVGPathElement, anch
   const handle = 0.35 * half;
   const corner = radius * 0.34;
   const y = (v: number) => above ? height - v : v;
+  surface.style.transformOrigin = `${x}px ${y(tip)}px`;
   const path = [
     `M ${radius} ${y(0)} H ${x - half}`,
     `C ${x - half + handle} ${y(0)} ${x - handle} ${y(tip)} ${x} ${y(tip)}`,

@@ -244,6 +244,33 @@
   }
 }
 
+/* Keep backdrop sampling live by fading the glass and its contents
+   separately. Opacity on their parent would isolate the backdrop. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(.dg-menu, .dg-callout, .dg-popup)::before,
+  :where(.dg-menu, .dg-callout, .dg-popup)::after,
+  :where(.dg-menu, .dg-callout, .dg-popup) > * {
+    animation: dg-reveal 120ms ease-out;
+  }
+
+  /* A nested popup needs its own scale instead of its parent’s child fade. */
+  :where(.dg-menu, .dg-callout, .dg-popup) {
+    animation: dg-pop 250ms linear;
+  }
+}
+
+@keyframes dg-pop {
+  from { scale: 0; }
+  20% { scale: 0.6; }
+  40% { scale: 0.91; }
+  64% { scale: 1.02; }
+  to { scale: 1; }
+}
+
+@keyframes dg-reveal {
+  from { opacity: 0; }
+}
+
 @media (forced-colors: active) {
   .dg-window,
   .dg-menu {
