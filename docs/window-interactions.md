@@ -2,12 +2,13 @@
 
 Updated 2026-12-21 · [Window](https://duoupdater.app/duoglass#window) · [Stack](https://duoupdater.app/duoglass#stack) · [Settings](https://duoupdater.app/duoglass#settings)
 
-**Progress** · P0 and P1 are live. P2 and the WebKit startup fix have passed local verification.
+**Progress** · P0, P1, P2 and the WebKit startup fix are live in the hosted Playground.
 
 | Milestone | DuoGlass | Site |
 | --- | --- | --- |
 | P0 · One window | `07ae4fb` | `7e0fb3f` |
 | P1 · Stacking, focus and window controls | `da1b81b` | `64ddf50` |
+| P2 · System Settings and WebKit startup | `d06cc32` | `db07237` |
 
 Use empty Finder and System Settings windows as references. Keep the document
 and sidebar lists empty. Check each interaction in a macOS VM, then
@@ -357,3 +358,15 @@ coordinates are in points from the grid's top left and exclude shadows.
   A local ten-second Chrome drag sample measured a 95th percentile frame
   interval of 16.8 ms for P1 Window and 16.7 ms for both current shells.
   No animation loop remained at rest.
+
+### 2026-12-21 · P2 in production
+
+- The preview and production JavaScript and both stylesheets matched the
+  local build. WebKit, Chrome and Firefox each opened Settings in all 11
+  locales, exported the displayed sidebar width and excluded search text
+  from JSON. Followed the English and Simplified Chinese home links in
+  both directions and switched through Window, Stack and Popover.
+- Verified green and Option-click before and after a horizontal drag or
+  arrow key in both appearances. All 24 cases kept the moved window tall
+  and restored a newly resized window to its new height. Also checked
+  Finder fit, capture loss, interrupted minimization and narrow layouts.
