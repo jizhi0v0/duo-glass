@@ -1,19 +1,16 @@
 # Desktop window interactions
 
-Updated 2026-12-16 · [Window](https://duoupdater.app/duoglass#window) · [Stack](https://duoupdater.app/duoglass#stack)
+Updated 2026-12-21 · [Window](https://duoupdater.app/duoglass#window) · [Stack](https://duoupdater.app/duoglass#stack) · [Settings](https://duoupdater.app/duoglass#settings)
 
-**Progress** · P0 and P1 are live in the hosted Playground.
+**Progress** · P0 and P1 are live. P2 and the WebKit startup fix have passed local verification.
 
 | Milestone | DuoGlass | Site |
 | --- | --- | --- |
 | P0 · One window | `07ae4fb` | `7e0fb3f` |
 | P1 · Stacking, focus and window controls | `da1b81b` | `64ddf50` |
 
-**Next** · Start P2 by measuring the System Settings window, sidebar,
-search field and toolbar in the VM. Keep the content area empty.
-
-Use an empty Finder window as the reference. Keep the document and sidebar
-empty while we work on the frame. Check each interaction in a macOS VM, then
+Use empty Finder and System Settings windows as references. Keep the document
+and sidebar lists empty. Check each interaction in a macOS VM, then
 exercise the same gestures in the browser. Record the result here before
 moving to the next step. Keep recordings and machine details out of the repo.
 
@@ -51,7 +48,7 @@ moving to the next step. Keep recordings and machine details out of the repo.
 
 ## P2 · A second consumer
 
-6. [ ] **System Settings.** Build a second empty shell with the shared parts.
+6. [x] **System Settings.** Build a second empty shell with the shared parts.
    Keep app-specific toolbar layouts in each example. Check which interaction
    options belong in the reusable component before expanding the public API.
 
@@ -122,7 +119,9 @@ decorative. The optional `lights` slot lets a host supply its own controls.
 ### Repeat the checks
 
 1. Run `node --test playground/*.test.mjs` with a Node version
-   that can import TypeScript. Then run `npm run playground` and open
+   that can import TypeScript. Install WebKit once with
+   `npx playwright install webkit` and run `npm run test:browser`.
+   Then run `npm run playground` and open
    [the local Window scene](http://127.0.0.1:4173/#window).
 2. Move the frame across Grid, shrink it from each edge and corner, and
    reverse a drag past a limit. Cancel with Escape and repeat while changing
@@ -146,8 +145,16 @@ decorative. The optional `lights` slot lets a host supply its own controls.
    Option-click green twice without moving the window. Interrupt a resize
    with yellow and reverse a fold before it reaches the thumbnail. Repeat
    with reduced motion enabled.
-6. In the site checkout run `npm run sync:playground` and `npm run build`.
-   Check both `#window` and `#stack` on the local production server at
+6. Open [Settings](http://127.0.0.1:4173/#settings). Resize from the top
+   and bottom. Check Shift + Up and Down with focus on the frame. Click
+   green twice, with and without Option. Repeat with a horizontal drag
+   between clicks. The frame should stay at full height after the drag.
+   Enter text, edit it with the arrow keys and switch to Popover and back.
+   Check that Export includes
+   the displayed sidebar width and omits the search text. Clear with
+   Escape and with the clear button. Reset should restore the initial frame.
+7. In the site checkout run `npm run sync:playground` and `npm run build`.
+   Check `#window`, `#stack` and `#settings` on the local production server at
    `/duoglass` and `/zh-hans/duoglass`.
 
 ### P1 reference
@@ -290,9 +297,63 @@ coordinates are in points from the grid's top left and exclude shadows.
 - In WebKit, the 2038 × 1182 crop of Documents in front matched the local
   build and stayed identical after Escape. Also checked drag cancellation,
   full-screen exit, minimize and restore, and keyboard navigation.
-- [ ] **WebKit startup.** A repeat run hit a blank editor when the script
+- [x] **WebKit startup.** A repeat run hit a blank editor when the script
   accessed the dark stylesheet before it was available. Delaying `dark.css`
   by 270 ms reproduced the failure locally with both site snapshots
   (`7e0fb3f` and `64ddf50`), on a cold load and after cache revalidation.
-  Check that the preview opens and the inspector reads the correct values
-  when either stylesheet arrives last.
+  Delaying `main.css` instead produced incorrect inspector values.
+
+### 2026-12-21 · Startup in the local Playground
+
+- Mount after the document has loaded both stylesheets. Apply the selected
+  appearance before reading presets. A failed request offers a retry that
+  preserves the scene in the URL. Opening the build from disk still works
+  when the browser restricts access to stylesheet rules.
+- Delayed each stylesheet by 270 ms in turn. Checked both appearances,
+  theme changes, initial slider values and JSON in all four scenes in
+  WebKit, Chrome and Firefox. All 96 loads passed, including 48 with a
+  revalidated stylesheet. Also tested HTTP 503 and retry for each file.
+
+### 2026-12-21 · System Settings reference, macOS 27.2 at 2×
+
+- The reference frame measured 740 × 625 pt with a 232 pt sidebar and
+  a 52 pt toolbar. The 212 × 28 pt search field started 10 pt from the
+  left and 61 pt from the top. Back and forward share one toolbar group.
+- Moving the title area preserved the grab point. Dragging either horizontal
+  edge changed the height down to 470 pt. The width and sidebar stayed
+  fixed. Green toggled the available height with and without Option.
+- Green took a 612 pt window to 918 pt and back. After moving a full-height
+  window horizontally, green left it at 918 pt. Repeated the move in the
+  other direction with Option held for both clicks and got the same result.
+
+### 2026-12-21 · P2 in the local Playground
+
+- **Settings** uses the same `Window`, sidebar, toolbar, group, content and
+  `lights` slot as Finder. The host owns the search field, draggable edges,
+  green button behavior and placement. These differ between the two
+  examples, so the reusable frame needs no new interaction props.
+- Compared Safari and the reference over the same 1120 × 660 pt grid at
+  2× in light and dark. The search field and split aligned. Mean channel
+  values in the empty part of the field differed by about one level or
+  less on a 0–255 scale. The light sidebar was slightly warmer. The
+  example leaves both navigation arrows dim and the page empty.
+- In Safari, moved and resized the frame, toggled full height, minimized,
+  closed and reopened it. Checked the search field and both export formats
+  in the editor. Search text stays local across scene changes. Reset
+  clears it. The shell has no settings data or search results.
+- On the 660 pt stage, green filled the available 644 pt and then restored
+  the earlier size. A horizontal move at full height cleared that restore
+  size, matching the VM. Green and Option-click both kept the frame at full
+  height. After dragging an edge to shorten it, the next pair of clicks
+  returned to the new height. Arrow keys follow the same rule.
+- WebKit, Chrome and Firefox covered keyboard and pointer input, capture
+  loss, interrupted gestures, reduced motion, scene history and restore
+  after viewport changes. The frame and field fit all 825 canvas widths
+  from 296 through 1120 px. Narrow layouts relax the desktop dimensions.
+  Touch coverage used Chrome emulation. Offscreen browser captures can
+  render the backdrop differently from Safari in the VM.
+- Compared ten resting views per browser against P1 at 1590 × 894 and 2×.
+  Popover, Window and both Stack orders had no changed canvas pixels.
+  A local ten-second Chrome drag sample measured a 95th percentile frame
+  interval of 16.8 ms for P1 Window and 16.7 ms for both current shells.
+  No animation loop remained at rest.

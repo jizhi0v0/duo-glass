@@ -1,10 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adjust, restoreSidebar, windowLayout } from "./windowLayout.ts";
+import { adjust, restoreSidebar, settingsLayout, windowLayout } from "./windowLayout.ts";
 
 // Dimensions from the Finder captures in docs/window-interactions.md.
 const canvas = { width: 1120, height: 660 };
 const initial = windowLayout(canvas, null, true);
+
+test("Settings has a fixed split and resizes from either horizontal edge", () => {
+  const start = settingsLayout(canvas, null);
+  assert.deepEqual(start.bounds, { x: 190, y: 18, width: 740, height: 625 });
+  assert.equal(start.sidebarWidth, 232);
+  for (const [grip, dy, y] of [["n", 300, 173], ["s", -300, 18]]) {
+    assert.deepEqual(adjust(start, grip, 100, dy).bounds, { x: 190, y, width: 740, height: 470 });
+  }
+});
+
+test("Settings fills the available height and keeps its normal placement across viewport changes", () => {
+  const placed = { x: 332, y: 61, width: 740, height: 520 };
+  assert.deepEqual(settingsLayout(canvas, placed, true).bounds, { ...placed, y: 8, height: 644 });
+  const narrow = settingsLayout({ width: 296, height: 330 }, placed, true);
+  assert.deepEqual(narrow.bounds, { x: 8, y: 8, width: 280, height: 314 });
+  assert.ok(narrow.sidebarWidth >= 128 && narrow.bounds.width - narrow.sidebarWidth >= 89);
+  assert.deepEqual(settingsLayout(canvas, placed).bounds, placed);
+});
 
 test("the pair matches the measured Finder frames and sidebar widths", () => {
   const documents = windowLayout(canvas, null, true, undefined, "Documents");

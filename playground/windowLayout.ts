@@ -3,14 +3,15 @@ export type Bounds = Size & { x: number; y: number };
 export const edges = ["n", "e", "s", "w", "ne", "se", "sw", "nw"] as const;
 export type Grip = typeof edges[number] | "move" | "divider";
 export type Adjustment = { bounds: Bounds } | { sidebarWidth: number };
-export type WindowTitle = "Documents" | "Archive";
+type FinderTitle = "Documents" | "Archive";
+export type WindowTitle = FinderTitle | "Settings";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const gutter = 8;
 
 // Keep Finder's measured widths while a quarter of the stage is still
 // available for staggering. Anchor the outer edges on smaller canvases.
-function pairBounds(canvas: Size, title: WindowTitle, minWidth: number): Bounds {
+function pairBounds(canvas: Size, title: FinderTitle, minWidth: number): Bounds {
   const first = title === "Documents";
   const sx = Math.min(1, canvas.width / 1120);
   const sy = Math.min(1, canvas.height / 660);
@@ -26,7 +27,7 @@ function pairBounds(canvas: Size, title: WindowTitle, minWidth: number): Bounds 
 // Finder reserves 316 pt for the document plus the visible sidebar.
 // Relax these minima on a canvas too small for the default window.
 export function windowLayout(
-  canvas: Size, placement: Bounds | null, sidebar: boolean, preferred?: number, pair?: WindowTitle, fullscreen = false,
+  canvas: Size, placement: Bounds | null, sidebar: boolean, preferred?: number, pair?: FinderTitle, fullscreen = false,
 ) {
   const width = Math.min(920, Math.round(canvas.width - clamp(canvas.width * .2 - 100, 32, 80)));
   const height = Math.min(436, canvas.height - 88);
@@ -49,16 +50,37 @@ export function windowLayout(
   const limit = sidebar ? maxSidebar : right - gutter - minMain;
   const sidebarWidth = clamp(preferred ?? defaultSidebar, minSidebar, limit);
   const minWidth = sidebar ? minMain + sidebarWidth : frameMin;
-  const h = clamp(initial?.height ?? height, minHeight, bottom - gutter);
+  const maxHeight = bottom - gutter;
+  const h = clamp(initial?.height ?? height, minHeight, maxHeight);
   const x = initial?.x ?? Math.round((canvas.width - w) / 2);
   const y = initial?.y ?? Math.round((canvas.height - h) / 2);
   const bounds = fullscreen ? { x: 0, y: 0, ...canvas } : {
     x: clamp(x, gutter, right - w), y: clamp(y, gutter, bottom - h), width: w, height: h,
   };
-  return { bounds, minWidth, minHeight, right, bottom, sidebarWidth, minSidebar, maxSidebar, defaultSidebar };
+  return { bounds, minWidth, minHeight, maxHeight, right, bottom, sidebarWidth, minSidebar, maxSidebar, defaultSidebar };
 }
 
 export type Layout = ReturnType<typeof windowLayout>;
+
+// System Settings only resizes vertically. Preserve the measured split until
+// a narrow canvas needs room for both the search field and navigation.
+export function settingsLayout(canvas: Size, placement: Bounds | null, zoomed = false): Layout {
+  const right = canvas.width - gutter;
+  const bottom = canvas.height - gutter;
+  const width = Math.min(740, right - gutter);
+  const sidebarWidth = clamp(width - 232, 128, 232);
+  const initialHeight = Math.min(625, canvas.height - 32);
+  const minHeight = Math.min(470, initialHeight - 52);
+  const maxHeight = bottom - gutter;
+  const height = zoomed ? maxHeight : clamp(placement?.height ?? initialHeight, minHeight, maxHeight);
+  const x = placement?.x ?? Math.round((canvas.width - width) / 2);
+  const y = placement?.y ?? Math.round((canvas.height - height) / 2);
+  return {
+    bounds: { x: clamp(x, gutter, right - width), y: clamp(y, gutter, bottom - height), width, height },
+    minWidth: width, minHeight, maxHeight, right, bottom,
+    sidebarWidth, minSidebar: sidebarWidth, maxSidebar: sidebarWidth, defaultSidebar: sidebarWidth,
+  };
+}
 
 // Finder grows to the left when the returning sidebar would squeeze the document.
 export function restoreSidebar({ bounds, sidebarWidth, maxSidebar, defaultSidebar }: Layout, keepDefault = false): Bounds | null {

@@ -106,15 +106,24 @@ ${properties}
   );
 }
 
-const scene = () => location.hash === "#stack" ? "stack" : location.hash === "#window" ? "frame" : "window";
+const scenes = [
+  ["window", "#popover", "Popover"],
+  ["frame", "#window", "Window"],
+  ["stack", "#stack", "Stack", "Two overlapping windows"],
+  ["settings", "#settings", "Settings", "System Settings"],
+] as const;
 
-function Playground() {
+const scene = () => scenes.find(([, hash]) => hash === location.hash)?.[0] ?? "window";
+
+function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
   const [mode, setMode] = useState<Mode>(() => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  const [selection, setSelection] = useState<Material | "stack">(scene);
+  const [selection, setSelection] = useState<Material | "stack" | "settings">(scene);
+  const [preview, , previewName] = scenes.find(([id]) => id === selection) ?? scenes[0];
   const stacked = selection === "stack";
-  const material = stacked ? "frame" : selection;
-  const frame = material === "frame";
-  const windows = useWindowScene(frame, stacked, mode);
+  const systemSettings = selection === "settings";
+  const frame = selection === "frame" || stacked || systemSettings;
+  const material = frame ? "frame" : selection;
+  const windows = useWindowScene(frame ? selection : null, mode);
   const { active, front } = windows;
   const { layout, sidebar: visibleSidebar } = front;
   const empty = frame && !!front.hidden;
@@ -171,8 +180,8 @@ function Playground() {
   // Toggle the loaded sheet synchronously. Disabling the link itself can
   // trigger a refetch and leave the inspector one appearance behind.
   useLayoutEffect(() => {
-    document.querySelector<HTMLLinkElement>("#dark")!.sheet!.disabled = mode === "light";
-  }, [mode]);
+    darkSheet.disabled = mode === "light";
+  }, [mode, darkSheet]);
 
   // Read the actual CSS preset, including the single-pass blur when highlights are off.
   useLayoutEffect(() => {
@@ -185,7 +194,7 @@ function Playground() {
       ...((!frame || (visibleSidebar && active)) && { "tint-opacity": read("tint-opacity") }),
       ...(material === "window" && highlights && { diffusion: read("diffusion") }),
     });
-  }, [mode, material, settings, highlights, frame, visibleSidebar, active, stacked, front.title, front.values]);
+  }, [mode, material, settings, highlights, frame, visibleSidebar, active, selection, front.title, front.values]);
 
   const update = (patch: Settings) => setEdits({ ...edits, [mode]: { ...settings, ...patch } });
   const change = (key: keyof Values) => (value: number) => {
@@ -211,7 +220,7 @@ function Playground() {
             GitHub <ArrowUpRight aria-hidden="true" />
           </a>
         )}
-        <button className="reset" aria-label="Reset" title={`Reset ${stacked ? "Stack" : frame ? "Window" : "Popover"} for this appearance`}
+        <button className="reset" aria-label="Reset" title={`Reset ${previewName} for this appearance`}
           disabled={frame ? !windows.dirty : !Object.keys(settings).length} onClick={reset}>
           <RotateCcw /><span>Reset</span>
         </button>
@@ -284,9 +293,10 @@ function Playground() {
             </div>
           </div>
           <div className="segments scenes" role="group" aria-label="Preview">
-            <button aria-pressed={!frame} onClick={() => { if (frame) location.hash = "popover"; }}>Popover</button>
-            <button aria-pressed={frame && !stacked} onClick={() => { location.hash = "window"; }}>Window</button>
-            <button aria-pressed={stacked} title="Two overlapping windows" onClick={() => { location.hash = "stack"; }}>Stack</button>
+            {scenes.map(([id, hash, label, title]) => (
+              <button key={id} aria-pressed={preview === id} title={title}
+                onClick={() => { if (preview !== id) location.hash = hash; }}>{label}</button>
+            ))}
           </div>
           {frame ? (
             <>
@@ -299,6 +309,8 @@ function Playground() {
               <p className="window-help" id="window-help">
                 {empty ? "Choose a window on the wallpaper to bring it back." : front.fullscreen
                   ? "Move to the top to show the controls. Press Escape to exit full screen."
+                  : systemSettings
+                  ? <>Drag the top or bottom edge to resize.<br />Arrows move. Shift + ↑ or ↓ resizes.<br />Green toggles full height until you move.</>
                   : <>Drag the title bar, edges or divider.<br />Arrows move. Shift + arrows resize.<br />Option-click green to fit or restore.</>}
               </p>
               {stacked && (
@@ -316,9 +328,11 @@ function Playground() {
                   <label className="row">Active window
                     <input type="checkbox" role="switch" checked={active} onChange={(e) => windows.setActive(e.target.checked)} />
                   </label>
-                  <label className="row">Sidebar
-                    <input type="checkbox" role="switch" checked={visibleSidebar} onChange={(e) => front.showSidebar(e.target.checked)} />
-                  </label>
+                  {!systemSettings && (
+                    <label className="row">Sidebar
+                      <input type="checkbox" role="switch" checked={visibleSidebar} onChange={(e) => front.showSidebar(e.target.checked)} />
+                    </label>
+                  )}
                   {visibleSidebar && layout.maxSidebar > layout.minSidebar && (
                     <Slider label="Sidebar width" value={layout.sidebarWidth} min={layout.minSidebar} max={layout.maxSidebar} onChange={change("sidebar-width")} />
                   )}
@@ -366,4 +380,23 @@ function Playground() {
   );
 }
 
-createRoot(root).render(<Playground />);
+function loadedSheet(selector: string) {
+  const sheet = document.querySelector<HTMLLinkElement>(selector)?.sheet;
+  // An HTTP error can leave an empty sheet. Browsers restrict access to
+  // cssRules when opening the standalone build directly from disk.
+  if (sheet && location.protocol !== "file:" && !sheet.cssRules.length) return null;
+  return sheet;
+}
+
+// WebKit can run the deferred script before either stylesheet is ready.
+// The very first layout effect needs both to read the selected preset.
+window.addEventListener("load", () => {
+  const main = loadedSheet('link[rel="stylesheet"]:not(#dark)');
+  const dark = loadedSheet("#dark");
+  createRoot(root).render(main && dark ? <Playground darkSheet={dark} /> : (
+    <header>
+      <h1>Couldn’t load the Playground styles.</h1>
+      <button className="primary" onClick={() => location.reload()}>Try again</button>
+    </header>
+  ));
+}, { once: true });

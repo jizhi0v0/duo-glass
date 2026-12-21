@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import type { Values } from "./Preview";
 import type { Drag } from "./WindowPreview";
 import { perform, shelfSlot, type Action, type Desktop, type Reveal, type WindowStatus } from "./windowActions";
-import { restoreSidebar, windowLayout, type Adjustment, type Bounds, type WindowTitle } from "./windowLayout";
+import { restoreSidebar, settingsLayout, windowLayout, type Adjustment, type Bounds, type WindowTitle } from "./windowLayout";
 
 type Mode = "light" | "dark";
 type Frame = WindowStatus & {
@@ -10,6 +10,7 @@ type Frame = WindowStatus & {
   placement: Bounds | null;
   reveal: Reveal | null;
   edits: Partial<Record<Mode, Values>>;
+  query?: string;
 };
 type Scene = Desktop<Frame>;
 
@@ -17,17 +18,22 @@ function initial(title: WindowTitle): Frame {
   return { title, sidebar: true, placement: null, reveal: null, edits: {} };
 }
 
-export function useWindowScene(enabled: boolean, stacked: boolean, mode: Mode) {
-  const single = useState<Scene>(() => ({ active: true, fullscreen: false, front: "Documents", frames: [initial("Documents")] }));
-  const pair = useState<Scene>(() => ({ active: true, fullscreen: false, front: "Archive", frames: [initial("Documents"), initial("Archive")] }));
-  const [scene, setScene] = stacked ? pair : single;
+function desktop(front: WindowTitle, ...behind: WindowTitle[]): Scene {
+  return { active: true, fullscreen: false, front, frames: [...behind, front].map(initial) };
+}
+
+export function useWindowScene(view: "frame" | "stack" | "settings" | null, mode: Mode) {
+  const single = useState(() => desktop("Documents"));
+  const pair = useState(() => desktop("Archive", "Documents"));
+  const settings = useState(() => desktop("Settings"));
+  const [scene, setScene] = view === "stack" ? pair : view === "settings" ? settings : single;
   const [revision, setRevision] = useState(0);
   const [canvas, setCanvas] = useState({ width: 1120, height: 660 });
   const [drag, setDrag] = useState<Drag | null>(null);
-  const key = (stacked ? "stack" : "window") + revision;
+  const key = view + "-" + revision;
 
   useLayoutEffect(() => {
-    if (!enabled) return;
+    if (!view) return;
     const element = document.querySelector<HTMLElement>(".finder-stage")!;
     const measure = () => {
       const { clientWidth: width, clientHeight: height } = element;
@@ -40,7 +46,7 @@ export function useWindowScene(enabled: boolean, stacked: boolean, mode: Mode) {
       observer.disconnect();
       setDrag(null);
     };
-  }, [enabled, key]);
+  }, [view, key]);
 
   // Keep the DOM order fixed. Raising a window must not interrupt its
   // pointer capture or move the sidebar into a different backdrop.
@@ -54,14 +60,16 @@ export function useWindowScene(enabled: boolean, stacked: boolean, mode: Mode) {
     const split = adjustment && "sidebarWidth" in adjustment ? adjustment.sidebarWidth : undefined;
     const values = edits[mode];
     const preferred = values?.["sidebar-width"];
-    const reference = stacked ? title : undefined;
+    const reference = view === "stack" && title !== "Settings" ? title : undefined;
     // Recompute room for the returning sidebar on the current canvas. Never
     // commit the temporary dimensions imposed by a smaller viewport.
     const position = zoom?.bounds ?? placement;
     const room = zoom ? zoom.reveal : reveal;
     const expanded = room && restoreSidebar(windowLayout(canvas, position, false, room.width, reference), room.automatic);
-    const layout = windowLayout(canvas, adjustment && "bounds" in adjustment ? adjustment.bounds : expanded ?? position,
-      sidebar, split || preferred, reference, fullscreen);
+    const draft = adjustment && "bounds" in adjustment ? adjustment.bounds : null;
+    const layout = title === "Settings"
+      ? settingsLayout(canvas, draft ?? position, !!zoom && !draft)
+      : windowLayout(canvas, draft ?? expanded ?? position, sidebar, split || preferred, reference, fullscreen);
 
     function act(action: Action) {
       if (action === "focus" && front && scene.active) return;
@@ -95,11 +103,12 @@ export function useWindowScene(enabled: boolean, stacked: boolean, mode: Mode) {
     return {
       title, front, hidden: hidden?.kind, fullscreen, zoomed: !!zoom, placement, slot, layout, values,
       grab: held?.grab ?? null, sidebar: sidebar && split !== 0, act, commit, change, showSidebar,
-      dirty: !!(values || placement || expanded || !sidebar || hidden || fullscreen || zoom),
+      search: title === "Settings" ? { query: state.query ?? "", change: (query: string) => update({ query }) } : null,
+      dirty: !!(values || placement || expanded || !sidebar || hidden || fullscreen || zoom || state.query),
     };
   });
 
-  const defaultFront = stacked ? "Archive" : "Documents";
+  const defaultFront = scene.frames.at(-1)!.title;
   function reset() {
     setScene({
       active: true, fullscreen: false, front: defaultFront,

@@ -238,8 +238,8 @@ h1 span:last-child {
 .segments { padding: 3px; display: inline-flex; background: #eff0f4; border-radius: 10px; }
 .segments button { color: var(--muted); min-width: 34px; height: 28px; padding: 0 9px; border-radius: 7px; }
 .segments button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #151b3a21; color: #161822; }
-.scenes { display: grid; grid-template-columns: repeat(3, 1fr); margin: 18px 0; }
-.scenes button { height: 32px; }
+.scenes { display: grid; grid-template-columns: repeat(4, 1fr); margin: 18px 0; }
+.scenes button { height: 32px; padding-inline: 3px; font-size: 13px; }
 .backdrops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 22px 0 26px; }
 .backdrops .swatch { width: 100%; height: 42px; }
 .backdrops [aria-pressed=true] { box-shadow: 0 0 0 2px white, 0 0 0 4px var(--accent); }

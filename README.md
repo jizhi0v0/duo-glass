@@ -6,19 +6,19 @@ HTML. Optional React components add highlights, wallpaper refraction and a
 
 **[Open the Playground](https://duoupdater.app/duoglass)** ·
 [@duoupdater/glass on npm](https://www.npmjs.com/package/@duoupdater/glass) ·
-[Download v0.1.1](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.1.1) ·
+[Download v0.2.0](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.2.0) ·
 [See it in DuoUpdater](https://duoupdater.app/) ·
 [MIT license](LICENSE)
 
-[![DuoGlass Playground showing a translucent wallpaper picker and controls for blur, tint, highlights and refraction](https://github.com/jizhi0v0/duo-glass/raw/refs/tags/v0.1.1/playground/preview.png)](https://duoupdater.app/duoglass)
+[![DuoGlass Playground showing a translucent wallpaper picker and controls for blur, tint, highlights and refraction](https://github.com/jizhi0v0/duo-glass/raw/refs/tags/v0.2.0/playground/preview.png)](https://duoupdater.app/duoglass)
 
 ## Quick start
 
 ### Plain HTML
 
-Download [duoglass.css](https://github.com/jizhi0v0/duo-glass/releases/download/v0.1.1/duoglass.css)
-and save it beside your HTML file. The stylesheet follows the system's
-light or dark appearance. This example works offline.
+Download [duoglass.css](https://github.com/jizhi0v0/duo-glass/releases/download/v0.2.0/duoglass.css)
+and save it beside your HTML file. It contains the popover and desktop
+window styles and follows the system appearance. This example works offline.
 
 ```html
 <link rel="stylesheet" href="./duoglass.css">
@@ -58,10 +58,10 @@ to see how the edges of the window bend the wallpaper.
 
 ### GitHub archive
 
-To pin the GitHub release, install the v0.1.1 archive directly.
+To pin the GitHub release, install the v0.2.0 archive directly.
 
 ```sh
-npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.1.1/duoupdater-glass-0.1.1.tgz
+npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.2.0/duoupdater-glass-0.2.0.tgz
 ```
 
 ### Build from source
@@ -103,15 +103,29 @@ or Tab to its frame and press Enter or Space. Tab again to reach the lights.
 Clicking the wallpaper makes both windows inactive and keeps their order.
 The inspector and Export follow the front window, even when both are inactive.
 
-Window and Stack keep separate layouts. Each frame remembers its position,
+Choose **Settings** or open [System Settings](https://duoupdater.app/duoglass#settings).
+Drag the title bar to move the window. Its width and sidebar are fixed on
+desktop. Drag the top or bottom edge to resize it, or focus the frame and
+press Shift + Up or Down. Click green to fill the available height and
+click again to restore the previous size. As in System Settings, moving
+the window at full height clears the previous size. Drag an edge to
+resize it again. The search field accepts and clears text. The shell has
+no settings data or results. Narrow screens get a smaller frame and sidebar.
+
+Window, Stack and Settings keep separate layouts. Each frame remembers its position,
 size, sidebar and material edits when switching previews. Reset restores the
 initial arrangement. Export includes the visible sidebar width and leaves
-out placement and stacking order. See `docs/window-interactions.md` for the
-interaction plan and Finder measurements.
+out placement, stacking order and search text. See the
+[interaction plan](https://github.com/jizhi0v0/duo-glass/blob/v0.2.0/docs/window-interactions.md)
+for the Finder and System Settings measurements.
 
 The preview uses the package's own exports. After editing `src/`, run
 `npm run build` and refresh the page. Use `npm run playground:build` for
 a static preview in `playground/out/`.
+
+Run `node --test playground/*.test.mjs` with a Node version that can import
+TypeScript. For browser tests, run `npx playwright install webkit` once,
+then `npm run test:browser`.
 
 Light and dark material edits are independent. The active and sidebar switches
 carry across appearances. Reset restores the current preview for this appearance.
@@ -149,6 +163,12 @@ group. The built-in lights are decorative. To supply your own controls,
 pass a React element as `lights`. Use a `.dg-lights` wrapper for the built-in
 position and toolbar clearance, or pass `lights={null}` to omit them. The
 host owns all actions. The shell never controls OS windows or files.
+
+For a Settings-style layout, put the search field inside `Window.Sidebar`
+and the navigation group inside `Window.Toolbar`. Set `--dg-sidebar-width`
+to `232px` on the frame. Import the popover stylesheet too if the search
+field uses `dg-field`. The host decides which edges can resize, how the
+green button behaves and where to keep the last window position.
 
 The frame follows the system appearance by default. Use `appearance="light"`
 or `appearance="dark"` to pin it, and `active={false}` for the inactive look.

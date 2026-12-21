@@ -40,7 +40,7 @@
   .finder-window[data-drag=divider] .dg-frame { transition-property: none; }
 }
 
-.finder-toolbar, .finder-window [data-grip] { touch-action: none; }
+.finder-window .dg-toolbar, .finder-window [data-grip] { touch-action: none; }
 .finder-window [data-grip] { position: absolute; }
 .finder-window [data-grip=move] { inset: 0 0 auto; height: 52px; }
 .finder-window [data-grip=divider] {
@@ -90,7 +90,7 @@
   .finder-title { transform: translateY(-.5px); }
 }
 
-.finder-toolbar .dg-toolbar-group > span {
+.finder-window .dg-toolbar-group > span {
   display: flex;
   position: relative;
   justify-content: center;
@@ -99,7 +99,7 @@
   height: 28px;
 }
 
-.finder-toolbar svg {
+.dg-toolbar svg {
   width: 20px;
   height: 20px;
   stroke: currentColor;
@@ -109,20 +109,20 @@
   stroke-linecap: round;
 }
 
-.finder-toolbar .dg-toolbar-group > span::before {
+.finder-window .dg-toolbar-group > span::before {
   content: "";
   position: absolute;
   inset: 0 3px;
   border-radius: 100px;
 }
 .finder-toolbar .dg-toolbar-group > span.chosen::before { background: var(--dg-selected); }
-.dg-frame:not([data-inactive]) .finder-toolbar .dg-toolbar-group:not(.finder-history) > span:not(.chosen):hover::before {
+.dg-frame:not([data-inactive]) .finder-toolbar .dg-toolbar-group:not(.window-history) > span:not(.chosen):hover::before {
   background: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .08));
 }
-.finder-toolbar .finder-history { color: var(--dg-muted); }
-.finder-toolbar .finder-history > span { width: 36.5px; }
-.finder-history svg { stroke-width: 1.65; }
-.finder-history > span + span::after,
+.dg-toolbar .window-history { color: var(--dg-muted); }
+.dg-toolbar .window-history > span { width: 36.5px; }
+.window-history svg { stroke-width: 1.65; }
+.window-history > span + span::after,
 .finder-views > span:nth-child(n+3)::after {
   content: "";
   position: absolute;
@@ -183,7 +183,7 @@
   .finder-toolbar .finder-compact { display: none; }
 }
 @container finder (max-width: 323px) {
-  .finder-toolbar .finder-history { display: none; }
+  .finder-toolbar .window-history { display: none; }
   .finder-toolbar .finder-more { margin-right: 0; }
 }
 @container finder (max-width: 197px) {
@@ -308,10 +308,61 @@
 }
 .finder-window[data-folding] .dg-sidebar { mask-image: var(--fold-mask); }
 .finder-window[data-folding] .dg-main { clip-path: var(--fold-paper); }
-.finder-window[data-folding] .finder-toolbar {
+.finder-window[data-folding] .dg-toolbar {
   pointer-events: none;
   width: var(--toolbar-width);
   margin-left: var(--toolbar-left);
   box-shadow: none;
   background: transparent;
+}
+
+/* System Settings puts its search field below the lights in the fixed sidebar. */
+.settings-search.dg-field {
+  position: relative;
+  margin: 9px 10px 0;
+  width: calc(var(--dg-sidebar-width) - 20px);
+  height: 28px;
+  --dg-radius: 14px;
+  --dg-rim: light-dark(rgb(255 255 255 / .95), rgb(255 255 255 / .1));
+  --dg-glow: light-dark(rgb(255 255 255 / .22), rgb(255 255 255 / .14));
+  --dg-tint: light-dark(rgb(242 251 255 / .36), rgb(239 228 245 / .21));
+  padding-inline: 0;
+  gap: 0;
+}
+.settings-search label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding-inline: 8px;
+  gap: 5px;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.settings-search svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+.settings-search.dg-field label svg, .settings-search.dg-field input::placeholder { opacity: .52; }
+.settings-search input { appearance: none; }
+.settings-search input::-webkit-search-cancel-button { display: none; }
+.settings-search button {
+  width: 20px;
+  height: 22px;
+  margin-right: 4px;
+  flex: none;
+}
+.settings-search.dg-field button svg {
+  width: 13px;
+  height: 13px;
+  background: currentColor;
+  opacity: .54;
+  stroke: var(--dg-paper);
+  border-radius: 50%;
 }

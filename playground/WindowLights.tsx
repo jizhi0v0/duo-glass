@@ -26,7 +26,9 @@ export function WindowLights({ title, front, fullscreen, zoomed, act }: {
     };
   }, []);
 
-  const green = fullscreen ? "Exit full screen" : option ? (zoomed ? "Restore size" : "Zoom") : "Enter full screen";
+  const zoomOnly = title === "Settings";
+  const zoom = zoomOnly || option;
+  const green = fullscreen ? "Exit full screen" : zoom ? (zoomed ? "Restore size" : "Zoom") : "Enter full screen";
   return (
     <div className="dg-lights" onPointerEnter={event => setOption(event.altKey)}
       onPointerDown={event => { pressed.current = (event.target as Element).closest("button"); }}
@@ -56,7 +58,7 @@ export function WindowLights({ title, front, fullscreen, zoomed, act }: {
             if (!event.repeat) act("zoom");
           }}
           onClick={event => {
-            const action = fullscreen ? "exit" : event.altKey ? "zoom" : "fullscreen";
+            const action = fullscreen ? "exit" : zoomOnly || event.altKey ? "zoom" : "fullscreen";
             // Pointer entry hides the lights. Keep Enter and Space on the visible window.
             if (action === "fullscreen" && event.detail) {
               event.currentTarget.closest<HTMLElement>(".finder-window")!.focus({ preventScroll: true });
@@ -65,7 +67,7 @@ export function WindowLights({ title, front, fullscreen, zoomed, act }: {
           }}>
           <svg aria-hidden="true" viewBox="0 0 14 14">
             {fullscreen ? <path d="M6.4 2.8v3.6H2.8zm1.2 8.4V7.6h3.6z" /> :
-              option ? <path d="M3 7h8M7 3v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> :
+              zoom ? <path d="M3 7h8M7 3v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> :
                 <path d="M4 4h5L4 9zm6 6H5l5-5z" />}
           </svg>
         </button>

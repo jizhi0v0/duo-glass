@@ -6,7 +6,8 @@ export type Action = "focus" | "minimize" | "close" | "zoom" | "fullscreen" | "e
 export type WindowStatus = {
   title: WindowTitle;
   hidden?: Hidden;
-  zoom?: { bounds: Bounds; reveal?: Reveal };
+  // Finder fits its contents once. Settings tracks the available height.
+  zoom?: { bounds: Bounds | null; reveal?: Reveal };
 };
 export type Desktop<T extends WindowStatus> = {
   frames: T[];
@@ -41,7 +42,10 @@ export function perform<T extends WindowStatus>(
     frames: frames.map(item => {
       if (item.title !== title) return item;
       if (action === "zoom") {
-        const fit = { ...layout.bounds, width: layout.minWidth, height: layout.minHeight };
+        // Moving a tall Settings window commits that height. Green can no
+        // longer restore its earlier size until another resize makes room.
+        if (title === "Settings" && !item.zoom && layout.bounds.height === layout.maxHeight) return item;
+        const fit = title === "Settings" ? null : { ...layout.bounds, width: layout.minWidth, height: layout.minHeight };
         return { ...item, zoom: item.zoom ? undefined : { bounds: fit } };
       }
       return item.hidden ? { ...item, hidden: undefined } : item;

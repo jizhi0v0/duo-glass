@@ -52,6 +52,7 @@
     "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc",
     "prepack": "npm run build",
+    "test:browser": "npm run playground:build && node --test playground/browser/*.test.mjs",
     "playground": "npm run playground:build -- --servedir=playground/out --serve=127.0.0.1:4173",
     "playground:build": "npm run build && tsc -p playground && esbuild playground/index.html playground/main.tsx playground/dark.css --outdir=playground/out --bundle --minify --loader:.html=copy --loader:.svg=dataurl"
   },
@@ -68,6 +69,7 @@
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "lucide-react": "^1.59.0",
+    "playwright": "^1.66.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "typescript": "^7.0.2"

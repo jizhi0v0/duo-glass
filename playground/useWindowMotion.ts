@@ -13,7 +13,7 @@ function minimize(element: HTMLElement, source: Bounds, slot: Bounds, hidden: bo
   const radius = parseFloat(getComputedStyle(shell).borderTopLeftRadius);
   const target = { x: slot.x + 9, y: slot.y + 10, width: 28, height: 18 };
   const origin = element.getBoundingClientRect();
-  const groups = [...shell.querySelectorAll<HTMLElement>(".dg-lights, .finder-toolbar > *")].flatMap(group => {
+  const groups = [...shell.querySelectorAll<HTMLElement>(".dg-lights, .dg-toolbar > *, .settings-search")].flatMap(group => {
     const box = group.getBoundingClientRect();
     return box.width ? [{ group, cx: box.left - origin.left + box.width / 2, cy: box.top - origin.top + box.height / 2 }] : [];
   });

@@ -20,10 +20,49 @@ function Grid() {
 
 function Magnifier() {
   return (
-    <svg viewBox="0 0 20 20">
+    <svg viewBox="0 0 20 20" aria-hidden="true">
       <circle cx="8.55" cy="8.25" r="5.9" />
       <path d="m12.9 12.6 4.25 4.25" strokeWidth="2" />
     </svg>
+  );
+}
+
+function History() {
+  return (
+    <Window.Group className="window-history">
+      <span><svg viewBox="0 0 20 20"><path d="m13 3.75-6.4 6.1L13 16.3" /></svg></span>
+      <span><svg viewBox="0 0 20 20"><path d="m7 3.75 6.4 6.1L7 16.3" /></svg></span>
+    </Window.Group>
+  );
+}
+
+// The shell has no settings data. Keep the search text local to the scene.
+function SettingsSearch({ query, change }: NonNullable<PreviewFrame["search"]>) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="dg-field settings-search">
+      <label>
+        <Magnifier />
+        <input type="search" aria-label="Search settings" placeholder="Search" ref={input}
+          value={query} onChange={event => change(event.target.value)} autoComplete="off" spellCheck={false}
+          onKeyDown={event => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (query) change("");
+            else event.currentTarget.blur();
+          }} />
+      </label>
+      {query && (
+        <button type="button" aria-label="Clear search" onClick={() => {
+          change("");
+          input.current!.focus({ preventScroll: true });
+        }}>
+          <svg aria-hidden="true" viewBox="0 0 14 14">
+            <path d="M4.5 4.5l5 5m0-5-5 5" />
+          </svg>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -32,10 +71,7 @@ function Magnifier() {
 function FinderToolbar({ title }: { title: string }) {
   return (
     <Window.Toolbar className="finder-toolbar" aria-hidden="true">
-      <Window.Group className="finder-history">
-        <span><svg viewBox="0 0 20 20"><path d="m13 3.75-6.4 6.1L13 16.3" /></svg></span>
-        <span><svg viewBox="0 0 20 20"><path d="m7 3.75 6.4 6.1L7 16.3" /></svg></span>
-      </Window.Group>
+      <History />
       <span className="finder-title">{title}</span>
       <Window.Group className="finder-views">
         <span className="chosen"><Grid /></span>
@@ -101,6 +137,7 @@ export function WindowPreview({ item, mode, active, covered, setDrag }: {
   setDrag: (drag: Drag | null) => void;
 }) {
   const { title, values, front, layout, sidebar, grab, act, commit, fullscreen, zoomed, hidden } = item;
+  const settings = title === "Settings";
   const { x, y, width, height } = layout.bounds;
   const frame = useRef<HTMLDivElement>(null);
   const foldMask = useId();
@@ -136,7 +173,7 @@ export function WindowPreview({ item, mode, active, covered, setDrag }: {
     const handle = target.closest<HTMLElement>("[data-grip]");
     const grip = handle?.dataset.grip as Grip | undefined;
     if (fullscreen && grip !== "divider") return;
-    if (!grip && !target.closest(".finder-toolbar")) return;
+    if (!grip && !target.closest(".dg-toolbar")) return;
     // When the whole frame is growing, its edges are still moving. Let
     // that one transition settle before accepting a new grab.
     if (event.currentTarget.getAnimations().length) return;
@@ -161,6 +198,9 @@ export function WindowPreview({ item, mode, active, covered, setDrag }: {
 
   function track(event: PointerEvent<HTMLDivElement>, finish: boolean) {
     if (!grab || event.pointerId !== grab.id) return;
+    // A move over a child can bubble immediately after lostpointercapture,
+    // before React has rendered the cancellation. Don't restart the drag.
+    if (!event.currentTarget.hasPointerCapture(grab.id)) return;
     const dx = Math.round(event.clientX - grab.x);
     const dy = Math.round(event.clientY - grab.y);
     const next = adjust(grab.start, grab.grip, dx + grab.splitOffset, dy);
@@ -187,12 +227,13 @@ export function WindowPreview({ item, mode, active, covered, setDrag }: {
     if (event.currentTarget.hasAttribute("data-folding")) return;
     act("focus");
     if (fullscreen || (!dx && !dy)) return;
-    const next = adjust(layout, event.shiftKey ? "se" : "move", dx, dy);
+    const resize = settings ? "s" : "se";
+    const next = adjust(layout, event.shiftKey ? resize : "move", dx, dy);
     if (next) commit(next);
   }
 
   return (
-    <div ref={frame} className="finder-window" role="group" aria-label={title + " window"} aria-describedby="window-help"
+    <div ref={frame} className="finder-window" role="group" aria-label={settings ? "System Settings window" : title + " window"} aria-describedby="window-help"
       inert={!!hidden || covered} data-hidden={hidden} data-fullscreen={showFullscreen || undefined}
       tabIndex={0} data-front={front} style={{ left: x, top: y, width, height }} data-drag={grab?.grip}
       onKeyDown={keyboard} onBlur={cancel}
@@ -205,16 +246,18 @@ export function WindowPreview({ item, mode, active, covered, setDrag }: {
         <svg className="finder-fold-mask" aria-hidden="true" width="0" height="0">
           <mask id={foldMask}><rect fill="white" /></mask>
         </svg>
-        <Window.Sidebar aria-hidden={!sidebar} style={{ "--fold-mask": `url("#${foldMask}")` } as CSSProperties}>
+        <Window.Sidebar aria-hidden={!sidebar} onFocus={() => act("focus")}
+          style={{ "--fold-mask": `url("#${foldMask}")` } as CSSProperties}>
           <span data-grip="move" />
+          {item.search && <SettingsSearch {...item.search} />}
         </Window.Sidebar>
         <Window.Main>
-          <FinderToolbar title={title} />
+          {settings ? <Window.Toolbar aria-hidden="true"><History /></Window.Toolbar> : <FinderToolbar title={title} />}
           <Window.Content />
         </Window.Main>
-        <span data-grip="divider" />
+        {!settings && <span data-grip="divider" />}
       </Window>
-      {!fullscreen && edges.map(edge => <span key={edge} className="finder-edge" data-grip={edge} />)}
+      {!fullscreen && (settings ? ["n", "s"] : edges).map(edge => <span key={edge} className="finder-edge" data-grip={edge} />)}
     </div>
   );
 }
