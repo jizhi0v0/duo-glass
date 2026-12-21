@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fold } from "./genie.ts";
+import { fold } from "../src/genie.ts";
 import { perform, shelfSlot } from "./windowActions.ts";
 import { windowLayout } from "./windowLayout.ts";
 

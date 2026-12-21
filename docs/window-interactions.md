@@ -3,6 +3,8 @@
 Updated 2026-12-21 · [Window](https://duoupdater.app/duoglass#window) · [Stack](https://duoupdater.app/duoglass#stack) · [Settings](https://duoupdater.app/duoglass#settings)
 
 **Progress** · P0, P1, P2 and the WebKit startup fix are live in the hosted Playground.
+The [DuoUpdater settings reference](updater.md) covers P3–P5 on the
+home page. See the [DuoGlass roadmap](../ROADMAP.md) for later work.
 
 | Milestone | DuoGlass | Site |
 | --- | --- | --- |
@@ -10,8 +12,8 @@ Updated 2026-12-21 · [Window](https://duoupdater.app/duoglass#window) · [Stack
 | P1 · Stacking, focus and window controls | `da1b81b` | `64ddf50` |
 | P2 · System Settings and WebKit startup | `d06cc32` | `db07237` |
 
-Use empty Finder and System Settings windows as references. Keep the document
-and sidebar lists empty. Check each interaction in a macOS VM, then
+In the P0–P2 reference scenes, leave the main panes and sidebar lists
+empty in Finder and System Settings. Check each interaction in a macOS VM, then
 exercise the same gestures in the browser. Record the result here before
 moving to the next step. Keep recordings and machine details out of the repo.
 

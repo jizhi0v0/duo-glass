@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adjust, restoreSidebar, settingsLayout, windowLayout } from "./windowLayout.ts";
+import { adjust, applicationLayout, restoreSidebar, settingsLayout, windowLayout } from "./windowLayout.ts";
 
 // Dimensions from the Finder captures in docs/window-interactions.md.
 const canvas = { width: 1120, height: 660 };
@@ -98,4 +98,58 @@ test("hiding the sidebar keeps the same automatic frame even on a narrow stage",
   const hidden = windowLayout(small, null, false);
   assert.deepEqual(hidden.bounds, shown.bounds);
   assert.equal(restoreSidebar(hidden), null);
+});
+
+test("tiled windows respect frame minima and a fixed split", () => {
+  const size = { width: 680, height: 492, minWidth: 660, minHeight: 492, sidebarWidth: 212 };
+  const start = applicationLayout(canvas, null, size);
+  assert.deepEqual(start.bounds, { x: 220, y: 84, width: 680, height: 492 });
+  for (const grip of ["se", "sw", "ne", "nw"]) {
+    const next = adjust(start, grip, grip.includes("w") ? 100 : -100, grip.includes("n") ? 100 : -100);
+    assert.equal(next.bounds.width, 660);
+    assert.equal(next.bounds.height, 492);
+    assert.equal(next.bounds.x, grip.includes("w") ? 240 : 220);
+  }
+  for (const width of [296, 550, 676, 1120, 1600]) {
+    for (const tile of ["fill", "left", "right", "top", "bottom"]) {
+      const layout = applicationLayout({ width, height: 330 }, null, size, tile);
+      assert.equal(layout.sidebarWidth, 212);
+      assert.equal(layout.bounds.height, 314);
+      assert.ok(layout.bounds.x >= 8 && layout.bounds.x + layout.bounds.width <= width - 8);
+    }
+  }
+});
+
+test("a filled application keeps its size on drag, with room to grab the title again", () => {
+  const size = { width: 680, height: 492, minWidth: 660, minHeight: 492, sidebarWidth: 212 };
+  const filled = applicationLayout(canvas, null, size, "fill");
+  const dragged = adjust(filled, "move", 96, 180).bounds;
+  assert.deepEqual(dragged, { ...filled.bounds, x: 104, y: 188 });
+  const regular = applicationLayout(canvas, dragged, size);
+  assert.deepEqual(regular.bounds, dragged);
+  assert.equal(adjust(regular, "se", 10, 0), null);
+  assert.deepEqual(adjust(regular, "se", -10, 0).bounds, { ...dragged, width: dragged.width - 10 });
+  assert.deepEqual(adjust(regular, "se", 0, -10).bounds, { ...dragged, height: dragged.height - 10 });
+  assert.deepEqual(adjust(regular, "move", -96, -180).bounds, filled.bounds);
+  const far = adjust(regular, "move", -2000, 2000).bounds;
+  assert.ok(far.x + far.width >= 200);
+  assert.ok(far.y + 52 <= canvas.height);
+  const narrow = applicationLayout({ width: 440, height: 450 }, far, size);
+  assert.deepEqual(narrow.bounds, { x: 8, y: 8, width: 424, height: 434 });
+});
+
+test("resizing a partly visible window keeps the opposite edge fixed through layout", () => {
+  const size = { width: 680, height: 492, minWidth: 660, minHeight: 492, sidebarWidth: 212 };
+  const filled = applicationLayout(canvas, null, size, "fill");
+  const moved = (dx, dy) => applicationLayout(canvas, adjust(filled, "move", dx, dy).bounds, size);
+  const left = moved(-2000, 0);
+  assert.equal(adjust(left, "e", -40, 0), null);
+  assert.equal(adjust(left, "se", -10, 0), null);
+  assert.equal(adjust(moved(2000, 0), "w", 40, 0), null);
+  assert.equal(adjust(moved(0, 2000), "n", 0, 40), null);
+
+  const near = applicationLayout(canvas, { ...left.bounds, x: left.bounds.x + 20 }, size);
+  const next = adjust(near, "e", -50, 0).bounds;
+  assert.deepEqual(next, { ...near.bounds, width: near.bounds.width - 20 });
+  assert.deepEqual(applicationLayout(canvas, next, size).bounds, next);
 });

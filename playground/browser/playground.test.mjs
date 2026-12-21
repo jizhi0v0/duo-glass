@@ -196,3 +196,141 @@ test("losing capture over the same window cancels the drag", async t => {
     assert.deepEqual(await frame.boundingBox(), { ...start, x: start.x + 20 });
   }
 });
+
+test("closing a full-screen window focuses its uncovered sibling in either DOM order", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#stack");
+  const window = name => page.getByRole("group", { name: name + " window" });
+  const button = name => page.getByRole("button", { name, exact: true });
+  for (const name of ["Documents", "Archive"]) {
+    const sibling = name === "Documents" ? "Archive" : "Documents";
+    await window(name).press("Enter");
+    await button("Enter full screen for " + name).press("Enter");
+    assert.equal(await window(sibling).count(), 0);
+    await button("Close " + name).press("Enter");
+    assert.ok(await window(sibling).evaluate(node => document.activeElement === node));
+    await button("Reopen " + name).press("Enter");
+  }
+});
+
+test("the component window fills and restores without changing the regular frame", async t => {
+  const { page, url } = await preview(t);
+  await page.setViewportSize({ width: 1520, height: 900 });
+  await page.goto(url + "#components");
+  const frame = page.getByRole("group", { name: "Components window" });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const start = await frame.boundingBox();
+  assert.equal(start.width, 680);
+  assert.equal(start.height, 492);
+  assert.equal((await frame.locator(".dg-sidebar").boundingBox()).width, 192);
+  await frame.locator(".dg-toolbar").dblclick();
+  const stage = await page.locator(".stage").boundingBox();
+  assert.equal((await frame.boundingBox()).width, stage.width - 16);
+  assert.equal((await frame.boundingBox()).height, stage.height - 16);
+  await button("Restore size for Components").click({ modifiers: ["Alt"] });
+  assert.deepEqual(await frame.boundingBox(), start);
+  await page.mouse.move(1, 1);
+  await button("Zoom for Components").hover();
+  await button("Tile right").click();
+  const tile = await frame.boundingBox();
+  assert.equal(tile.x + tile.width, stage.x + stage.width - 8);
+  await button("Close Components").click();
+  await button("Reopen Components").click();
+  assert.deepEqual(await frame.boundingBox(), tile);
+  await button("Reset").click();
+  assert.deepEqual(await frame.boundingBox(), start);
+});
+
+test("the component example skips disabled options and keeps its own selection", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  const search = page.getByRole("searchbox");
+  await search.fill("step");
+  await search.press("Tab");
+  await page.keyboard.press("Enter");
+  await page.getByRole("spinbutton").waitFor();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  assert.ok(await search.evaluate(el => el === document.activeElement));
+  await page.getByRole("option", { name: "Checkbox", exact: true }).click();
+  await page.keyboard.press("End");
+  assert.equal(await page.getByRole("option", { name: "Form group" }).getAttribute("aria-selected"), "true");
+  await page.getByRole("option", { name: "Sidebar list" }).click();
+  const colors = page.getByRole("listbox", { name: "Colors" });
+  assert.ok(await colors.getByRole("option").last().isDisabled());
+  await colors.getByRole("option").first().click();
+  await page.keyboard.press("End");
+  assert.equal(await colors.getByRole("option").nth(1).getAttribute("aria-selected"), "true");
+  await page.getByRole("option", { name: "Form group" }).click();
+  await page.getByRole("button", { name: "Window", exact: true }).click();
+  await page.locator(".finder-toolbar").waitFor();
+  await page.getByRole("button", { name: "Components", exact: true }).click();
+  assert.equal(await page.getByRole("option", { name: "Form group" }).getAttribute("aria-selected"), "true");
+});
+
+test("the layout menu returns keyboard focus, and a moving fill can be canceled", async t => {
+  const { page, url } = await preview(t);
+  await page.setViewportSize({ width: 1520, height: 900 });
+  await page.goto(url + "#components");
+  const frame = page.locator(".dg-surface");
+  const green = frame.getByRole("button", { name: "Zoom for Components" });
+  await green.press("ArrowDown");
+  await frame.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await green.evaluate(button => document.activeElement === button));
+  await green.click();
+  const filled = await frame.boundingBox();
+  const x = filled.x + 430, y = filled.y + 25;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 35, y + 28);
+  assert.deepEqual(await frame.boundingBox(), { ...filled, x: filled.x + 35, y: filled.y + 28 });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  assert.deepEqual(await frame.boundingBox(), filled);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 35, y + 28);
+  await page.mouse.up();
+  const moved = { ...filled, x: filled.x + 35, y: filled.y + 28 };
+  await frame.press("Shift+ArrowRight");
+  assert.deepEqual(await frame.boundingBox(), moved);
+  await frame.press("Shift+ArrowLeft");
+  assert.deepEqual(await frame.boundingBox(), { ...moved, width: moved.width - 10 });
+  await frame.press("Shift+ArrowUp");
+  const smaller = { ...moved, width: moved.width - 10, height: moved.height - 10 };
+  assert.deepEqual(await frame.boundingBox(), smaller);
+  await page.mouse.move(smaller.x + 1, smaller.y + 1);
+  await page.mouse.down();
+  await page.mouse.move(smaller.x + 21, smaller.y + 17);
+  await page.mouse.up();
+  assert.deepEqual(await frame.boundingBox(), {
+    x: smaller.x + 20, y: smaller.y + 16, width: smaller.width - 20, height: smaller.height - 16,
+  });
+  await green.click();
+  assert.deepEqual(await frame.boundingBox(), filled);
+});
+
+test("form examples handle disabled fields, label activation and integer limits", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  const frame = page.locator(".dg-surface");
+  const list = frame.getByRole("listbox");
+  const example = name => list.getByRole("option", { name, exact: true }).click();
+  await frame.getByText("Show labels").click();
+  assert.ok(await frame.getByRole("checkbox", { name: "Show icons" }).isDisabled());
+  await example("Form group");
+  const picker = frame.getByRole("combobox");
+  await picker.selectOption("green");
+  await frame.getByText("Show labels").click();
+  assert.ok(await picker.isDisabled());
+  await frame.getByText("Show labels").click();
+  assert.equal(await picker.inputValue(), "green");
+  await example("Stepper");
+  const spin = frame.getByRole("spinbutton");
+  await spin.press("End");
+  assert.ok(await frame.getByRole("button", { name: "Increase" }).isDisabled());
+  await spin.press("Home");
+  assert.ok(await frame.getByRole("button", { name: "Decrease" }).isDisabled());
+  await frame.getByRole("button", { name: "Increase" }).click();
+  assert.equal(await spin.getAttribute("aria-valuenow"), "2");
+});

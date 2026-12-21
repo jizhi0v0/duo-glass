@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import type { Values } from "./Preview";
 import type { Drag } from "./WindowPreview";
 import { perform, shelfSlot, type Action, type Desktop, type Reveal, type WindowStatus } from "./windowActions";
-import { restoreSidebar, settingsLayout, windowLayout, type Adjustment, type Bounds, type WindowTitle } from "./windowLayout";
+import { restoreSidebar, settingsLayout, applicationLayout, windowLayout, type Adjustment, type Bounds, type WindowTitle } from "./windowLayout";
 
 type Mode = "light" | "dark";
 type Frame = WindowStatus & {
@@ -11,6 +11,8 @@ type Frame = WindowStatus & {
   reveal: Reveal | null;
   edits: Partial<Record<Mode, Values>>;
   query?: string;
+  compactSidebar?: boolean;
+  example?: string;
 };
 type Scene = Desktop<Frame>;
 
@@ -22,11 +24,12 @@ function desktop(front: WindowTitle, ...behind: WindowTitle[]): Scene {
   return { active: true, fullscreen: false, front, frames: [...behind, front].map(initial) };
 }
 
-export function useWindowScene(view: "frame" | "stack" | "settings" | null, mode: Mode) {
+export function useWindowScene(view: "frame" | "stack" | "settings" | "components" | null, mode: Mode) {
   const single = useState(() => desktop("Documents"));
   const pair = useState(() => desktop("Archive", "Documents"));
   const settings = useState(() => desktop("Settings"));
-  const [scene, setScene] = view === "stack" ? pair : view === "settings" ? settings : single;
+  const examples = useState(() => desktop("Components"));
+  const [scene, setScene] = view === "components" ? examples : view === "stack" ? pair : view === "settings" ? settings : single;
   const [revision, setRevision] = useState(0);
   const [canvas, setCanvas] = useState({ width: 1120, height: 660 });
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -60,16 +63,21 @@ export function useWindowScene(view: "frame" | "stack" | "settings" | null, mode
     const split = adjustment && "sidebarWidth" in adjustment ? adjustment.sidebarWidth : undefined;
     const values = edits[mode];
     const preferred = values?.["sidebar-width"];
-    const reference = view === "stack" && title !== "Settings" ? title : undefined;
+    const reference = view === "stack" && (title === "Documents" || title === "Archive") ? title : undefined;
     // Recompute room for the returning sidebar on the current canvas. Never
     // commit the temporary dimensions imposed by a smaller viewport.
     const position = zoom?.bounds ?? placement;
     const room = zoom ? zoom.reveal : reveal;
     const expanded = room && restoreSidebar(windowLayout(canvas, position, false, room.width, reference), room.automatic);
     const draft = adjustment && "bounds" in adjustment ? adjustment.bounds : null;
-    const layout = title === "Settings"
+    const application = title === "Components";
+    const layout = application
+      ? applicationLayout(canvas, draft ?? position, { width: 680, height: 492, minWidth: 540, minHeight: 340, sidebarWidth: 192 }, !draft && zoom ? zoom.tile ?? "fill" : undefined)
+      : title === "Settings"
       ? settingsLayout(canvas, draft ?? position, !!zoom && !draft)
       : windowLayout(canvas, draft ?? expanded ?? position, sidebar, split || preferred, reference, fullscreen);
+
+    const compact = application && layout.bounds.width < 560;
 
     function act(action: Action) {
       if (action === "focus" && front && scene.active) return;
@@ -90,8 +98,9 @@ export function useWindowScene(view: "frame" | "stack" | "settings" | null, mode
       else update({ sidebar: false });
     }
     function showSidebar(show: boolean) {
+      if (compact) return update({ compactSidebar: show });
       // A reveal can grow the frame, but a narrower split must not shrink it.
-      if (!show || (!position && layout.sidebarWidth <= layout.maxSidebar)) return update({ sidebar: show });
+      if (application || !show || (!position && layout.sidebarWidth <= layout.maxSidebar)) return update({ sidebar: show });
       // Reserve room separately. A new fit must not inherit a wider split
       // from the regular frame or save temporary viewport constraints.
       const reserve = (previous?: Reveal | null): Reveal => ({
@@ -101,10 +110,11 @@ export function useWindowScene(view: "frame" | "stack" | "settings" | null, mode
       update({ sidebar: true, reveal: reserve(reveal), zoom: zoom && { ...zoom, reveal: reserve(zoom.reveal) } });
     }
     return {
-      title, front, hidden: hidden?.kind, fullscreen, zoomed: !!zoom, placement, slot, layout, values,
-      grab: held?.grab ?? null, sidebar: sidebar && split !== 0, act, commit, change, showSidebar,
-      search: title === "Settings" ? { query: state.query ?? "", change: (query: string) => update({ query }) } : null,
-      dirty: !!(values || placement || expanded || !sidebar || hidden || fullscreen || zoom || state.query),
+      title, front, hidden: hidden?.kind, fullscreen, zoomed: !!zoom && !zoom.tile, tile: zoom?.tile, placement, slot, layout, values,
+      grab: held?.grab ?? null, compact, sidebar: compact ? !!state.compactSidebar : sidebar && split !== 0, act, commit, change, showSidebar,
+      example: state.example, selectExample: (example: string) => update({ example }),
+      search: application || title === "Settings" ? { query: state.query ?? "", change: (query: string) => update({ query }) } : null,
+      dirty: !!(values || placement || expanded || !sidebar || hidden || fullscreen || zoom || state.query || state.compactSidebar || state.example),
     };
   });
 

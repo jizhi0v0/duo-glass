@@ -1,7 +1,10 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { fold } from "./genie";
-import type { PreviewFrame } from "./useWindowScene";
-import type { Bounds } from "./windowLayout";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { fold } from "./genie.js";
+import type { SurfaceState } from "./Desktop.js";
+import type { Bounds } from "./geometry.js";
+
+// React 18 warns about layout effects during server rendering.
+export const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function bounds({ x, y, width, height }: Bounds) {
   return { left: x + "px", top: y + "px", width: width + "px", height: height + "px" };
@@ -9,11 +12,11 @@ function bounds({ x, y, width, height }: Bounds) {
 
 function minimize(element: HTMLElement, source: Bounds, slot: Bounds, hidden: boolean, start: number, done: () => void) {
   const shell = element.querySelector<HTMLElement>(".dg-frame")!;
-  const split = element.querySelector<HTMLElement>(".dg-sidebar")!.getBoundingClientRect().width;
+  const split = element.querySelector<HTMLElement>(".dg-sidebar")?.getBoundingClientRect().width ?? 0;
   const radius = parseFloat(getComputedStyle(shell).borderTopLeftRadius);
   const target = { x: slot.x + 9, y: slot.y + 10, width: 28, height: 18 };
   const origin = element.getBoundingClientRect();
-  const groups = [...shell.querySelectorAll<HTMLElement>(".dg-lights, .dg-toolbar > *, .settings-search")].flatMap(group => {
+  const groups = [...shell.querySelectorAll<HTMLElement>(".dg-lights, .dg-toolbar > *, [data-fold-content]")].flatMap(group => {
     const box = group.getBoundingClientRect();
     return box.width ? [{ group, cx: box.left - origin.left + box.width / 2, cy: box.top - origin.top + box.height / 2 }] : [];
   });
@@ -23,6 +26,7 @@ function minimize(element: HTMLElement, source: Bounds, slot: Bounds, hidden: bo
   element.dataset.folding = "";
   shell.style.setProperty("--toolbar-width", source.width - split + "px");
   shell.style.setProperty("--toolbar-left", split + "px");
+  shell.style.setProperty("--content-height", source.height - 52 + "px");
 
   function draw(now: number) {
     const elapsed = Math.max(0, now - started) / 450;
@@ -46,7 +50,7 @@ function minimize(element: HTMLElement, source: Bounds, slot: Bounds, hidden: bo
     cancelAnimationFrame(request);
     delete element.dataset.folding;
     for (const { group } of groups) group.style.removeProperty("transform");
-    for (const key of ["toolbar-width", "toolbar-left", "fold-x", "fold-y", "fold-width",
+    for (const key of ["toolbar-width", "toolbar-left", "content-height", "fold-x", "fold-y", "fold-width",
       "fold-height", "fold-outline", "fold-paper", "fold-alpha"]) shell.style.removeProperty("--" + key);
     return progress;
   }
@@ -56,14 +60,14 @@ function minimize(element: HTMLElement, source: Bounds, slot: Bounds, hidden: bo
 
 // The scene owns the final state. Motion only presents the change and can
 // be discarded on resize, reset or navigation without a pending state write.
-export function useWindowMotion(frame: RefObject<HTMLDivElement | null>, item: PreviewFrame, active: boolean, covered: boolean) {
-  const { hidden, fullscreen, zoomed, layout, sidebar } = item;
+export function useWindowMotion(frame: RefObject<HTMLDivElement | null>, item: SurfaceState, active: boolean, covered: boolean, focusAfterDismiss: (stage: HTMLElement) => HTMLElement | null) {
+  const { hidden, fullscreen, zoomed, tile, layout, sidebar } = item;
   const { x, y, width, height } = layout.bounds;
   const previous = useRef({ item, active });
   const interrupted = useRef<{ progress?: number; rectangle?: Bounds }>({});
   const [departing, setDeparting] = useState<{ active: boolean; fullscreen: boolean } | null>(null);
 
-  useLayoutEffect(() => {
+  useBrowserLayoutEffect(() => {
     const { item: from, active: wasActive } = previous.current;
     const node = frame.current!;
     const resume = interrupted.current;
@@ -71,14 +75,21 @@ export function useWindowMotion(frame: RefObject<HTMLDivElement | null>, item: P
     const visibility = from.hidden !== hidden ? hidden ?? from.hidden : undefined;
     const full = fullscreen !== from.fullscreen;
     // An arrow key or drag can end a fit without requesting a zoom animation.
-    const zoom = from.zoomed !== zoomed && from.placement === item.placement;
+    const zoom = (from.zoomed !== zoomed || from.tile !== tile) && from.placement === item.placement;
     const reveal = !item.grab && !fullscreen && sidebar && !from.sidebar && width > from.layout.bounds.width;
     if (covered || (!visibility && !full && !zoom && !reveal)) return;
     if (visibility) {
       const stage = node.parentElement!;
-      const next = !hidden ? node : stage.querySelector<HTMLElement>('.finder-window[data-front=true]:not([inert])')
-        ?? stage.querySelector<HTMLElement>(`[data-target="${item.title}"]`);
-      next?.focus({ preventScroll: true });
+      if (!hidden) node.focus({ preventScroll: true });
+      else {
+        // Let every sibling finish clearing inert before looking up the
+        // newly exposed window. DOM order need not match the stacking order.
+        queueMicrotask(() => {
+          if (node.isConnected && node.dataset.hidden === hidden) {
+            focusAfterDismiss(stage)?.focus({ preventScroll: true });
+          }
+        });
+      }
     }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -147,8 +158,8 @@ export function useWindowMotion(frame: RefObject<HTMLDivElement | null>, item: P
       };
       clear();
     };
-  }, [hidden, fullscreen, covered, zoomed, sidebar, x, y, width, height, layout.right, layout.bottom]);
+  }, [hidden, fullscreen, covered, zoomed, tile, sidebar, x, y, width, height, layout.right, layout.bottom]);
 
-  useLayoutEffect(() => { previous.current = { item, active }; });
+  useBrowserLayoutEffect(() => { previous.current = { item, active }; });
   return departing;
 }

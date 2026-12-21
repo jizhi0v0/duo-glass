@@ -111,17 +111,19 @@ const scenes = [
   ["frame", "#window", "Window"],
   ["stack", "#stack", "Stack", "Two overlapping windows"],
   ["settings", "#settings", "Settings", "System Settings"],
+  ["components", "#components", "Components", "Component examples"],
 ] as const;
 
 const scene = () => scenes.find(([, hash]) => hash === location.hash)?.[0] ?? "window";
 
 function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
   const [mode, setMode] = useState<Mode>(() => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  const [selection, setSelection] = useState<Material | "stack" | "settings">(scene);
+  const [selection, setSelection] = useState<Material | "stack" | "settings" | "components">(scene);
   const [preview, , previewName] = scenes.find(([id]) => id === selection) ?? scenes[0];
   const stacked = selection === "stack";
   const systemSettings = selection === "settings";
-  const frame = selection === "frame" || stacked || systemSettings;
+  const application = selection === "components";
+  const frame = application || selection === "frame" || stacked || systemSettings;
   const material = frame ? "frame" : selection;
   const windows = useWindowScene(frame ? selection : null, mode);
   const { active, front } = windows;
@@ -309,6 +311,8 @@ function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
               <p className="window-help" id="window-help">
                 {empty ? "Choose a window on the wallpaper to bring it back." : front.fullscreen
                   ? "Move to the top to show the controls. Press Escape to exit full screen."
+                  : application
+                  ? <>Double-click the title bar to fill or restore. Hover over green for more layouts.</>
                   : systemSettings
                   ? <>Drag the top or bottom edge to resize.<br />Arrows move. Shift + ↑ or ↓ resizes.<br />Green toggles full height until you move.</>
                   : <>Drag the title bar, edges or divider.<br />Arrows move. Shift + arrows resize.<br />Option-click green to fit or restore.</>}

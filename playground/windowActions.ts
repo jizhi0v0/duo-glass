@@ -1,13 +1,15 @@
+import type { WindowControlAction } from "@duoupdater/glass/window";
 import type { Bounds, Layout, Size, WindowTitle } from "./windowLayout";
 
 type Hidden = { kind: "minimized" | "closed"; left: boolean };
 export type Reveal = { width: number; automatic: boolean };
-export type Action = "focus" | "minimize" | "close" | "zoom" | "fullscreen" | "exit";
+export type Tile = "left" | "right" | "top" | "bottom";
+export type Action = "focus" | WindowControlAction | Tile;
 export type WindowStatus = {
   title: WindowTitle;
   hidden?: Hidden;
   // Finder fits its contents once. Settings tracks the available height.
-  zoom?: { bounds: Bounds | null; reveal?: Reveal };
+  zoom?: { bounds: Bounds | null; tile?: Tile; reveal?: Reveal };
 };
 export type Desktop<T extends WindowStatus> = {
   frames: T[];
@@ -41,7 +43,13 @@ export function perform<T extends WindowStatus>(
     fullscreen: action === "fullscreen" || full,
     frames: frames.map(item => {
       if (item.title !== title) return item;
+      if (action === "left" || action === "right" || action === "top" || action === "bottom") {
+        return { ...item, zoom: { bounds: null, tile: action } };
+      }
       if (action === "zoom") {
+        if (title === "Components") {
+          return { ...item, zoom: item.zoom && !item.zoom.tile ? undefined : { bounds: null } };
+        }
         // Moving a tall Settings window commits that height. Green can no
         // longer restore its earlier size until another resize makes room.
         if (title === "Settings" && !item.zoom && layout.bounds.height === layout.maxHeight) return item;

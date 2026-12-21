@@ -1,4 +1,4 @@
-import type { Bounds } from "./windowLayout";
+import type { Bounds } from "./geometry.js";
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, t)))) / 2;
 const px = (n: number) => n.toFixed(2) + "px";

@@ -1,11 +1,11 @@
+import { WindowSurface, type WindowDrag } from "@duoupdater/glass/desktop";
+import "@duoupdater/glass/desktop.css";
 import { Window } from "@duoupdater/glass/window";
 import "@duoupdater/glass/window.css";
-import { useCallback, useId, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef } from "react";
 import { variables } from "./Preview";
-import { WindowLights } from "./WindowLights";
-import { useWindowMotion } from "./useWindowMotion";
+import { Components } from "./Components";
 import type { PreviewFrame } from "./useWindowScene";
-import { adjust, edges, type Adjustment, type Grip, type Layout, type WindowTitle } from "./windowLayout";
 import "./window-preview.css";
 
 function Grid() {
@@ -40,7 +40,7 @@ function History() {
 function SettingsSearch({ query, change }: NonNullable<PreviewFrame["search"]>) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="dg-field settings-search">
+    <div className="dg-field settings-search" data-fold-content="">
       <label>
         <Magnifier />
         <input type="search" aria-label="Search settings" placeholder="Search" ref={input}
@@ -126,8 +126,7 @@ function FinderToolbar({ title }: { title: string }) {
   );
 }
 
-type Grab = { title: WindowTitle; id: number; grip: Grip; x: number; y: number; start: Layout; splitOffset: number };
-export type Drag = { grab: Grab; draft: Adjustment | null };
+export type Drag = WindowDrag;
 
 export function WindowPreview({ item, mode, active, covered, setDrag }: {
   item: PreviewFrame;
@@ -136,118 +135,18 @@ export function WindowPreview({ item, mode, active, covered, setDrag }: {
   covered: boolean;
   setDrag: (drag: Drag | null) => void;
 }) {
-  const { title, values, front, layout, sidebar, grab, act, commit, fullscreen, zoomed, hidden } = item;
+  const { title, values, sidebar, act } = item;
   const settings = title === "Settings";
-  const { x, y, width, height } = layout.bounds;
-  const frame = useRef<HTMLDivElement>(null);
-  const foldMask = useId();
-  const departing = useWindowMotion(frame, item, active, covered);
-  const showFullscreen = fullscreen || departing?.fullscreen;
-  const cancel = useCallback(() => {
-    if (!grab) return;
-    if (frame.current?.hasPointerCapture(grab.id)) frame.current.releasePointerCapture(grab.id);
-    setDrag(null);
-  }, [grab, setDrag]);
-
-  // Pointer deltas are only valid in the canvas where the grab began.
-  useLayoutEffect(() => {
-    if (!grab) return;
-    if (layout.right !== grab.start.right || layout.bottom !== grab.start.bottom) {
-      cancel();
-      return;
-    }
-    window.addEventListener("blur", cancel);
-    window.addEventListener("scroll", cancel);
-    return () => {
-      window.removeEventListener("blur", cancel);
-      window.removeEventListener("scroll", cancel);
-    };
-  }, [grab, layout.right, layout.bottom, cancel]);
-
-  function begin(event: PointerEvent<HTMLDivElement>) {
-    if (grab || frame.current?.hasAttribute("data-folding") || !event.isPrimary || event.button !== 0) return;
-    const target = event.target as Element;
-    if (target.closest(".dg-lights")) return;
-    act("focus");
-    if (target.closest(".dg-toolbar-group")) return;
-    const handle = target.closest<HTMLElement>("[data-grip]");
-    const grip = handle?.dataset.grip as Grip | undefined;
-    if (fullscreen && grip !== "divider") return;
-    if (!grip && !target.closest(".dg-toolbar")) return;
-    // When the whole frame is growing, its edges are still moving. Let
-    // that one transition settle before accepting a new grab.
-    if (event.currentTarget.getAnimations().length) return;
-    let splitOffset = 0;
-    let draft: Adjustment | null = null;
-    if (grip === "divider" && handle?.parentElement?.getAnimations().length) {
-      // Keep the grab point distinct from the saved width during a reveal.
-      const rect = handle.getBoundingClientRect();
-      const visible = Math.round(rect.left + rect.width / 2 - event.currentTarget.getBoundingClientRect().left);
-      if (visible < layout.minSidebar) return;
-      splitOffset = visible - layout.sidebarWidth;
-      draft = { sidebarWidth: visible };
-    }
-    event.preventDefault();
-    event.currentTarget.focus({ preventScroll: true });
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({
-      grab: { title, id: event.pointerId, grip: grip ?? "move", x: event.clientX, y: event.clientY, start: layout, splitOffset },
-      draft,
-    });
-  }
-
-  function track(event: PointerEvent<HTMLDivElement>, finish: boolean) {
-    if (!grab || event.pointerId !== grab.id) return;
-    // A move over a child can bubble immediately after lostpointercapture,
-    // before React has rendered the cancellation. Don't restart the drag.
-    if (!event.currentTarget.hasPointerCapture(grab.id)) return;
-    const dx = Math.round(event.clientX - grab.x);
-    const dy = Math.round(event.clientY - grab.y);
-    const next = adjust(grab.start, grab.grip, dx + grab.splitOffset, dy);
-    if (!finish) return setDrag({ grab, draft: next });
-    setDrag(null);
-    // A click or vertical movement alone must not resize the sidebar.
-    if (next && (grab.grip !== "divider" || dx !== 0)) commit(next);
-  }
-
-  function interrupt(event: PointerEvent<HTMLDivElement>) {
-    if (grab?.id === event.pointerId) cancel();
-  }
-
-  function keyboard(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" && grab) {
-      event.stopPropagation();
-      cancel();
-    }
-    if (event.target !== event.currentTarget || grab || event.altKey || event.ctrlKey || event.metaKey) return;
-    const dx = event.key === "ArrowRight" ? 10 : event.key === "ArrowLeft" ? -10 : 0;
-    const dy = event.key === "ArrowDown" ? 10 : event.key === "ArrowUp" ? -10 : 0;
-    if (!dx && !dy && event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    if (event.currentTarget.hasAttribute("data-folding")) return;
-    act("focus");
-    if (fullscreen || (!dx && !dy)) return;
-    const resize = settings ? "s" : "se";
-    const next = adjust(layout, event.shiftKey ? resize : "move", dx, dy);
-    if (next) commit(next);
-  }
-
+  const example = title === "Components";
   return (
-    <div ref={frame} className="finder-window" role="group" aria-label={settings ? "System Settings window" : title + " window"} aria-describedby="window-help"
-      inert={!!hidden || covered} data-hidden={hidden} data-fullscreen={showFullscreen || undefined}
-      tabIndex={0} data-front={front} style={{ left: x, top: y, width, height }} data-drag={grab?.grip}
-      onKeyDown={keyboard} onBlur={cancel}
-      onPointerDown={begin} onPointerMove={event => track(event, false)} onPointerUp={event => track(event, true)}
-      onPointerCancel={interrupt} onLostPointerCapture={interrupt}>
-      <Window active={active || !!departing?.active} appearance={mode} data-sidebar={sidebar}
-        lights={<WindowLights title={title} front={front} fullscreen={!!showFullscreen} zoomed={zoomed} act={act} />}
-        style={variables({ ...values, "sidebar-width": layout.sidebarWidth })}>
-        <span className="finder-shadow" aria-hidden="true" />
-        <svg className="finder-fold-mask" aria-hidden="true" width="0" height="0">
-          <mask id={foldMask}><rect fill="white" /></mask>
-        </svg>
-        <Window.Sidebar aria-hidden={!sidebar} onFocus={() => act("focus")}
-          style={{ "--fold-mask": `url("#${foldMask}")` } as CSSProperties}>
+    <WindowSurface item={item} appearance={mode} active={active} covered={covered} setDrag={setDrag}
+      label={settings ? "System Settings window" : title + " window"} describedBy="window-help"
+      className="finder-window"
+      behavior={example ? "tile" : settings ? "vertical" : "fullscreen"} style={variables(values)}
+      focusAfterDismiss={stage => stage.querySelector<HTMLElement>('.finder-window[data-front=true]:not([inert])')
+        ?? stage.querySelector<HTMLElement>(`[data-target="${title}"]`)}>
+      {example ? <Components item={item} /> : <>
+        <Window.Sidebar aria-hidden={!sidebar} onFocus={() => act("focus")}>
           <span data-grip="move" />
           {item.search && <SettingsSearch {...item.search} />}
         </Window.Sidebar>
@@ -256,8 +155,7 @@ export function WindowPreview({ item, mode, active, covered, setDrag }: {
           <Window.Content />
         </Window.Main>
         {!settings && <span data-grip="divider" />}
-      </Window>
-      {!fullscreen && (settings ? ["n", "s"] : edges).map(edge => <span key={edge} className="finder-edge" data-grip={edge} />)}
-    </div>
+      </>}
+    </WindowSurface>
   );
 }

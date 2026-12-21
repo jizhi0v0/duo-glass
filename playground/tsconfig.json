@@ -3,7 +3,8 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "rootDir": ".",
+    "rootDir": "..",
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
   "include": ["*.tsx", "*.d.ts"]

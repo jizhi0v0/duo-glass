@@ -5,6 +5,7 @@ HTML. Optional React components add highlights, wallpaper refraction and a
 [desktop window](#desktop-window) with a translucent sidebar.
 
 **[Open the Playground](https://duoupdater.app/duoglass)** ·
+[Roadmap](ROADMAP.md) ·
 [@duoupdater/glass on npm](https://www.npmjs.com/package/@duoupdater/glass) ·
 [Download v0.2.0](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.2.0) ·
 [See it in DuoUpdater](https://duoupdater.app/) ·
@@ -74,6 +75,10 @@ with your manifest and lockfile for reproducible installs.
 The package contains CSS, ES modules, TypeScript declarations and the
 license. The editor and its artwork stay in the source repository.
 
+The source build at `0.3.0-rc.0` adds [window controls, navigation and
+forms](docs/components.md). Use the packed checkout for those APIs.
+The v0.2.0 release links above still point to the published version.
+
 ## Playground
 
 After `npm ci`, run `npm run playground` from this repository and visit
@@ -112,11 +117,21 @@ the window at full height clears the previous size. Drag an edge to
 resize it again. The search field accepts and clears text. The shell has
 no settings data or results. Narrow screens get a smaller frame and sidebar.
 
-Window, Stack and Settings keep separate layouts. Each frame remembers its position,
+Choose [Components](https://duoupdater.app/duoglass#components) for individual
+controls. Filter by name, Tab into the list and use the arrow keys to change
+examples. Try a disabled color, a grouped form or a press-and-hold stepper.
+Hover over the green light on the frame for tiling options. Double-click its
+title bar to fill the canvas or restore the previous position.
+
+To see how the controls work together, open the gear in the menu bar demo
+on the [DuoUpdater home page](https://duoupdater.app/). See the
+[settings reference](docs/updater.md) for the measured behavior and limits.
+
+Window, Stack, Settings and Components keep separate layouts. Each frame remembers its position,
 size, sidebar and material edits when switching previews. Reset restores the
 initial arrangement. Export includes the visible sidebar width and leaves
 out placement, stacking order and search text. See the
-[interaction plan](https://github.com/jizhi0v0/duo-glass/blob/v0.2.0/docs/window-interactions.md)
+[interaction notes](docs/window-interactions.md)
 for the Finder and System Settings measurements.
 
 The preview uses the package's own exports. After editing `src/`, run

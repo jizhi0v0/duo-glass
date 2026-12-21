@@ -238,13 +238,14 @@ h1 span:last-child {
 .segments { padding: 3px; display: inline-flex; background: #eff0f4; border-radius: 10px; }
 .segments button { color: var(--muted); min-width: 34px; height: 28px; padding: 0 9px; border-radius: 7px; }
 .segments button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #151b3a21; color: #161822; }
-.scenes { display: grid; grid-template-columns: repeat(4, 1fr); margin: 18px 0; }
-.scenes button { height: 32px; padding-inline: 3px; font-size: 13px; }
+.scenes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 14px 0; }
+.scenes button { grid-column: span 2; height: 28px; padding-inline: 3px; font-size: 13px; }
+.scenes button:nth-last-child(-n+2) { grid-column: span 3; }
 .backdrops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 22px 0 26px; }
 .backdrops .swatch { width: 100%; height: 42px; }
 .backdrops [aria-pressed=true] { box-shadow: 0 0 0 2px white, 0 0 0 4px var(--accent); }
 .controls label + .row { margin-top: 16px; }
-.surfaces { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 22px 0 30px; }
+.surfaces { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 18px; }
 .surfaces button { height: 43px; border: 1px solid var(--line); color: #424954; }
 .surfaces button[aria-pressed=true] { color: var(--accent); background: #eff3ff; border-color: #849aff; }
 .controls label { font-weight: 520; }

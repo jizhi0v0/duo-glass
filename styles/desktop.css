@@ -1,0 +1,177 @@
+.dg-surface {
+  position: absolute;
+  z-index: 0;
+  border-radius: 16px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dg-surface[data-front="true"] { z-index: 1; }
+
+@property --dg-open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.dg-surface .dg-frame {
+  width: 100%;
+  height: 100%;
+  --dg-open: 1;
+  --dg-side: calc(var(--dg-sidebar-width) * var(--dg-open));
+}
+.dg-surface [data-sidebar="false"] { --dg-open: 0; }
+.dg-surface .dg-sidebar { flex-basis: var(--dg-side); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dg-surface .dg-frame { transition: --dg-open .23s ease-in-out; }
+  .dg-surface[data-drag=divider] .dg-frame { transition-property: none; }
+}
+
+.dg-surface .dg-toolbar, .dg-surface [data-grip] { touch-action: none; }
+.dg-surface [data-grip] { position: absolute; }
+.dg-surface [data-grip=move] { inset: 0 0 auto; height: 52px; }
+.dg-surface [data-grip=divider] {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--dg-side) - 5px);
+  width: 10px;
+}
+.dg-surface [data-sidebar="false"] [data-grip=divider] { pointer-events: none; }
+:is(.dg-surface [data-grip=divider], .dg-surface[data-drag=divider]) { cursor: col-resize; }
+
+/* Split the hit area across the inside and outside of the rim. */
+.dg-edge { --hit: 10px; --corner: 20px; --offset: calc(var(--hit) / -2); }
+.dg-edge:is([data-grip=n], [data-grip=s]) {
+  left: 0; right: 0; height: var(--hit);
+}
+.dg-edge:is([data-grip=e], [data-grip=w]) {
+  top: 0; bottom: 0; width: var(--hit);
+}
+.dg-edge:is([data-grip=ne], [data-grip=se], [data-grip=sw], [data-grip=nw]) {
+  width: var(--corner); height: var(--corner);
+}
+.dg-edge[data-grip^=n] { top: var(--offset); }
+.dg-edge[data-grip^=s] { bottom: var(--offset); }
+.dg-edge[data-grip$=w] { left: var(--offset); }
+.dg-edge[data-grip$=e] { right: var(--offset); }
+:is(.dg-surface [data-grip=n], .dg-surface [data-grip=s], .dg-surface[data-drag=n], .dg-surface[data-drag=s]) { cursor: ns-resize; }
+:is(.dg-surface [data-grip=e], .dg-surface [data-grip=w], .dg-surface[data-drag=e], .dg-surface[data-drag=w]) { cursor: ew-resize; }
+:is(.dg-surface [data-grip=ne], .dg-surface [data-grip=sw], .dg-surface[data-drag=ne], .dg-surface[data-drag=sw]) { cursor: nesw-resize; }
+:is(.dg-surface [data-grip=se], .dg-surface [data-grip=nw], .dg-surface[data-drag=se], .dg-surface[data-drag=nw]) { cursor: nwse-resize; }
+@media (pointer: coarse) {
+  .dg-edge { --hit: 18px; --corner: 26px; }
+  .dg-surface [data-grip=divider] { width: 20px; left: calc(var(--dg-side) - 10px); }
+}
+
+.dg-surface[data-motion] { visibility: visible; }
+.dg-surface[data-motion=departing] { z-index: 2; }
+.dg-surface[data-folding] { pointer-events: none; outline: none; }
+.dg-surface[data-folding] .dg-frame {
+  width: var(--fold-width);
+  height: var(--fold-height);
+  transform: translate(var(--fold-x), var(--fold-y));
+  display: block;
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+}
+.dg-surface[data-folding] .dg-frame::after,
+.dg-surface[data-folding] [data-grip] { display: none; }
+/* Blur the moving silhouette, then cut the interior back out. Keeping
+   the shadow separate lets the sidebar continue sampling the desktop. */
+.dg-surface-shadow { display: none; }
+.dg-surface[data-folding] .dg-surface-shadow {
+  display: block;
+  position: absolute;
+  inset: 0;
+  filter: blur(20px);
+  clip-path: polygon(evenodd, -80px -80px, calc(100% + 80px) -80px,
+    calc(100% + 80px) calc(100% + 80px), -80px calc(100% + 80px), -80px -80px, var(--fold-outline));
+  opacity: var(--fold-alpha);
+}
+.dg-surface[data-folding] .dg-surface-shadow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateY(18px);
+  background: var(--dg-shadow);
+  clip-path: polygon(var(--fold-outline));
+}
+.dg-surface[data-folding] :is(.dg-main, .dg-sidebar) {
+  /* Catch presses on the visible shape as it unfolds. */
+  pointer-events: auto;
+  position: absolute;
+  inset: 0;
+  box-shadow: none;
+}
+/* Chromium clips the sidebar paint and hit area but can filter the whole
+   bounding box. Mask the backdrop with the same live outline. */
+.dg-fold-mask { position: absolute; }
+.dg-surface[data-folding] .dg-fold-mask rect {
+  width: var(--fold-width);
+  height: var(--fold-height);
+}
+.dg-surface[data-folding] :is(.dg-sidebar, .dg-fold-mask rect) {
+  clip-path: polygon(var(--fold-outline));
+}
+.dg-surface[data-folding] .dg-sidebar { mask-image: var(--fold-mask); }
+.dg-surface[data-folding] .dg-main { clip-path: var(--fold-paper); }
+.dg-surface[data-folding] .dg-toolbar {
+  pointer-events: none;
+  width: var(--toolbar-width);
+  margin-left: var(--toolbar-left);
+  box-shadow: none;
+  background: transparent;
+}
+
+.dg-arrange {
+  position: absolute;
+  z-index: 3;
+  left: clamp(4px, 100% - 202px, 45px);
+  top: 44px;
+  box-sizing: border-box;
+  width: min(198px, 100% - 8px);
+  padding: 12px 9px 8px;
+  background: light-dark(#f6f5f5ed, #383736ed);
+  backdrop-filter: blur(24px);
+  color: light-dark(#777, #ccc);
+  box-shadow: 0 0 0 .5px var(--dg-stroke), 0 6px 22px #0003;
+  font-weight: 600;
+  font-size: 11px;
+  border-radius: 14px;
+  text-indent: 6px;
+}
+.dg-arrange > div { display: flex; margin-top: 6px; }
+.dg-arrange > div:first-child { border-bottom: 1px solid var(--dg-line); padding-bottom: 9px; margin-bottom: 10px; }
+.dg-arrange button { padding: 0; display: grid; place-items: center; background: none; border-radius: 7px; border: none; width: 45px; height: 36px; color: light-dark(#222, #eee); }
+.dg-arrange button:hover:enabled { color: white; background: #007aff; }
+.dg-arrange i { width: 25px; height: 19px; border: 2px solid; border-radius: 4px; padding: 1px; }
+.dg-arrange i::after { content: ""; display: block; height: 100%; background: currentColor; border-radius: 1px; }
+.dg-arrange i[data-side=left]::after, .dg-arrange i[data-side=right]::after { width: 60%; }
+.dg-arrange i[data-side=right]::after { margin-left: auto; }
+.dg-arrange i[data-side=top]::after, .dg-arrange i[data-side=bottom]::after { height: 45%; }
+.dg-arrange i[data-side=bottom]::after { margin-top: 7px; }
+.dg-arrange i:is([data-side=pair], [data-side=three], [data-side=four])::after {
+  background: linear-gradient(90deg, currentColor 46%, transparent 46% 54%, currentColor 54%);
+}
+.dg-arrange i[data-side=three]::after { clip-path: polygon(0 0,100% 0,100% 45%,50% 45%,50% 55%,100% 55%,100% 100%,0 100%); }
+.dg-arrange i[data-side=four]::after { mask: linear-gradient(black 45%,transparent 45% 55%,black 55%); }
+
+.dg-surface[data-covered], .dg-surface[data-hidden]:not([data-motion]) { visibility: hidden; }
+.dg-arrange button:disabled { opacity: .4; }
+.dg-arrange * { box-sizing: border-box; }
+/* Freeze the scroll viewport while the silhouette bends. Let text recede
+   before the narrow end of the fold crosses it, in both directions. */
+.dg-surface[data-folding] :is(.dg-body, .dg-source) {
+  position: absolute;
+  top: 52px;
+  height: var(--content-height);
+  opacity: clamp(0, (var(--fold-alpha) - .84) * 6.25, 1);
+}
+.dg-surface[data-folding] .dg-body {
+  left: var(--toolbar-left);
+  width: var(--toolbar-width);
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .dg-arrange { background: var(--dg-panel); backdrop-filter: none; }
+}

@@ -1,3 +1,4 @@
+export { WindowControls, type WindowControlAction, type ControlLabels } from "./WindowControls.js";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 type PartProps = ComponentPropsWithoutRef<"div">;

@@ -92,7 +92,7 @@
   background: var(--dg-panel);
 }
 
-.dg-sidebar + .dg-main {
+.dg-sidebar ~ .dg-main {
   position: relative;
   box-shadow: -.5px 0 var(--dg-line);
 }
@@ -274,3 +274,25 @@
   .dg-sidebar { border-right: 1px solid CanvasText; }
   .dg-lights span { border: 1px solid CanvasText; }
 }
+
+.dg-lights span:has(button:disabled) {
+  --top: light-dark(#e9e8ec, #525051);
+  --bottom: light-dark(#ecedef, #494747);
+  --ring: light-dark(#a5a6ab, transparent);
+  --glow: transparent;
+}
+.dg-lights span:has(button:disabled) svg { display: none; }
+.dg-frame .dg-lights button {
+  box-sizing: border-box;
+  border: 0;
+  color: inherit;
+  position: absolute;
+  inset: -4px;
+  padding: 4px;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 1;
+  touch-action: manipulation;
+}
+.dg-lights span:has(button:active:enabled:hover) { filter: brightness(.84); }
+.dg-lights:has(:focus-visible) svg { visibility: visible; }

@@ -1,10 +1,9 @@
-export type Size = { width: number; height: number };
-export type Bounds = Size & { x: number; y: number };
-export const edges = ["n", "e", "s", "w", "ne", "se", "sw", "nw"] as const;
-export type Grip = typeof edges[number] | "move" | "divider";
-export type Adjustment = { bounds: Bounds } | { sidebarWidth: number };
+import type { Bounds, Layout, Size } from "../src/geometry";
+export type { Bounds, Layout, Size, Adjustment, Grip } from "../src/geometry";
+export { adjust, applicationLayout, edges } from "../src/geometry.ts";
+
 type FinderTitle = "Documents" | "Archive";
-export type WindowTitle = FinderTitle | "Settings";
+export type WindowTitle = FinderTitle | "Settings" | "Components";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const gutter = 8;
@@ -60,7 +59,6 @@ export function windowLayout(
   return { bounds, minWidth, minHeight, maxHeight, right, bottom, sidebarWidth, minSidebar, maxSidebar, defaultSidebar };
 }
 
-export type Layout = ReturnType<typeof windowLayout>;
 
 // System Settings only resizes vertically. Preserve the measured split until
 // a narrow canvas needs room for both the search field and navigation.
@@ -87,32 +85,4 @@ export function restoreSidebar({ bounds, sidebarWidth, maxSidebar, defaultSideba
   const grow = Math.max(sidebarWidth, keepDefault ? defaultSidebar : 0) - maxSidebar;
   if (grow <= 0) return null;
   return { ...bounds, x: Math.max(gutter, bounds.x - grow), width: bounds.width + grow };
-}
-
-function changed(start: Bounds, next: Bounds): Adjustment | null {
-  return start.x === next.x && start.y === next.y && start.width === next.width && start.height === next.height
-    ? null : { bounds: next };
-}
-
-// Measure every delta from pointer-down so reversing at a limit doesn't drift.
-export function adjust(start: Layout, grip: Grip, dx: number, dy: number): Adjustment | null {
-  const { bounds, right, bottom, minWidth, minHeight } = start;
-  const { x, y, width, height } = bounds;
-  if (grip === "move") {
-    return changed(bounds, {
-      ...bounds,
-      x: clamp(x + dx, gutter, right - width),
-      y: clamp(y + dy, gutter, bottom - height),
-    });
-  }
-  if (grip === "divider") {
-    const value = start.sidebarWidth + dx;
-    const sidebarWidth = value < start.minSidebar / 2 ? 0 : clamp(value, start.minSidebar, start.maxSidebar);
-    return sidebarWidth === start.sidebarWidth ? null : { sidebarWidth };
-  }
-  const left = grip.includes("w") ? clamp(x + dx, gutter, x + width - minWidth) : x;
-  const top = grip.includes("n") ? clamp(y + dy, gutter, y + height - minHeight) : y;
-  const end = grip.includes("e") ? clamp(x + width + dx, x + minWidth, right) : x + width;
-  const base = grip.includes("s") ? clamp(y + height + dy, y + minHeight, bottom) : y + height;
-  return changed(bounds, { x: left, y: top, width: end - left, height: base - top });
 }
