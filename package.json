@@ -1,6 +1,6 @@
 {
   "name": "@duoupdater/glass",
-  "version": "0.3.0-rc.0",
+  "version": "0.3.0-rc.0.1",
   "description": "Glass materials for HTML popovers and desktop windows, with optional React components",
   "license": "MIT",
   "homepage": "https://duoupdater.app/duoglass",
