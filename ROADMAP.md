@@ -16,7 +16,7 @@ individual controls with neutral examples. The site owns the application.
 | --- | --- | --- |
 | P3 | Move, resize, tile, minimize, close and reopen a settings window. | Window controls, controlled surface and layout |
 | P4 | Browse 13 pages in three groups, search and reveal a result. | Sidebar list, search field, toolbar buttons and sidebar toggle |
-| P5 | Edit all 14 controls on General. Other pages show previews. | Form groups, rows, checkboxes, pickers and stepper |
+| P5 | Edit all 14 controls on General. Other pages show previews. | Form groups, rows, checkboxes, glass pickers, help tooltips and stepper |
 
 See the [measurements and checks](docs/updater.md). The site consumes a
 packed build from source. The npm release remains separate.

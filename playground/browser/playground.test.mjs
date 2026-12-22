@@ -9,7 +9,7 @@ const files = new Map(Object.entries({
   "index.html": "text/html", "main.js": "text/javascript", "main.css": "text/css", "dark.css": "text/css",
 }).map(([file, type]) => ["/" + file, { type, body: readFileSync(new URL("../out/" + file, import.meta.url)) }]));
 
-async function preview(t, respond = (_, send) => send()) {
+async function preview(t, respond = (_, send) => send(), options = {}) {
   const revalidated = new Set();
   const server = createServer((req, res) => {
     const file = files.get(req.url);
@@ -26,7 +26,7 @@ async function preview(t, respond = (_, send) => send()) {
   t.after(() => server.close());
   const browser = await webkit.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ colorScheme: "light", reducedMotion: "reduce" });
+  const page = await browser.newPage({ colorScheme: "light", reducedMotion: "reduce", ...options });
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -310,6 +310,46 @@ test("the layout menu returns keyboard focus, and a moving fill can be canceled"
   assert.deepEqual(await frame.boundingBox(), filled);
 });
 
+for (const deviceScaleFactor of [1, 2]) {
+  test(`the painted checkmark is centered in its blue square at ${deviceScaleFactor}×`, async t => {
+    const { page, url } = await preview(t, undefined, { deviceScaleFactor });
+    await page.goto(url + "#components");
+    // Common consumer resets also apply border-box to generated content.
+    await page.addStyleTag({ content: "*::before, *::after { box-sizing: border-box; }" });
+    const box = page.getByRole("checkbox", { name: "Show labels" });
+    for (const name of ["Light", "Dark"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      const image = await box.screenshot();
+      const offset = await page.evaluate(async bytes => {
+        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+        const { width, height } = bitmap;
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = ctx.getImageData(0, 0, width, height).data;
+        const white = [], blue = [];
+        for (let i = 0; i < pixels.length; i += 4) {
+          const x = i / 4 % width, y = Math.floor(i / 4 / width);
+          if (pixels[i + 2] - pixels[i] > 120) blue.push([x, y]);
+          if (pixels[i] > 150 && pixels[i + 2] > 200) white.push([x, y]);
+        }
+        // At fractional positions the screenshot includes some of the white
+        // page. The check only contains pixels flanked by blue on both sides.
+        const mark = white.filter(([x, y]) => blue.some(([u, v]) => v === y && u < x)
+          && blue.some(([u, v]) => v === y && u > x));
+        function center(points, axis) {
+          const coords = points.map(point => point[axis]);
+          return (Math.min(...coords) + Math.max(...coords)) / 2;
+        }
+        return [0, 1].map(axis => center(mark, axis) - center(blue, axis));
+      }, Array.from(image));
+      assert.ok(offset.every(delta => Math.abs(delta) <= .5), name + " offset " + offset);
+    }
+  });
+}
+
 test("form examples handle disabled fields, label activation and integer limits", async t => {
   const { page, url } = await preview(t);
   await page.goto(url + "#components");
@@ -320,11 +360,14 @@ test("form examples handle disabled fields, label activation and integer limits"
   assert.ok(await frame.getByRole("checkbox", { name: "Show icons" }).isDisabled());
   await example("Form group");
   const picker = frame.getByRole("combobox");
-  await picker.selectOption("green");
+  await picker.click();
+  const colors = frame.getByRole("listbox", { name: "Label color" });
+  assert.ok(await colors.getByRole("option", { name: "Red" }).isDisabled());
+  await colors.getByRole("option", { name: "Green" }).click();
   await frame.getByText("Show labels").click();
   assert.ok(await picker.isDisabled());
   await frame.getByText("Show labels").click();
-  assert.equal(await picker.inputValue(), "green");
+  assert.equal(await picker.innerText(), "Green");
   await example("Stepper");
   const spin = frame.getByRole("spinbutton");
   await spin.press("End");
@@ -333,4 +376,331 @@ test("form examples handle disabled fields, label activation and integer limits"
   assert.ok(await frame.getByRole("button", { name: "Decrease" }).isDisabled());
   await frame.getByRole("button", { name: "Increase" }).click();
   assert.equal(await spin.getAttribute("aria-valuenow"), "2");
+});
+
+test("picker keyboard navigation skips disabled options and keeps focus on the trigger", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Picker" }).click();
+  const picker = page.getByRole("combobox", { name: "Color" });
+  await picker.press("Space");
+  await picker.press("End");
+  await picker.press("Enter");
+  assert.equal(await picker.innerText(), "Green");
+  assert.ok(await picker.evaluate(el => document.activeElement === el));
+  await picker.press("b");
+  await picker.press("Escape");
+  assert.equal(await picker.innerText(), "Green");
+  await picker.press("b");
+  await picker.press("Enter");
+  assert.equal(await picker.innerText(), "Blue");
+  await picker.press("Space");
+  await page.keyboard.press("Tab");
+  assert.equal(await picker.getAttribute("aria-expanded"), "false");
+});
+
+test("a forwarded label click keeps pointer focus until keyboard navigation", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Picker" }).click();
+  const picker = page.getByRole("combobox", { name: "Color" });
+  const label = page.getByText("Color", { exact: true });
+  const outline = () => picker.evaluate(el => getComputedStyle(el).outlineStyle);
+  await label.click();
+  assert.equal(await picker.getAttribute("aria-expanded"), "true");
+  await page.keyboard.press("Escape");
+  assert.equal(await outline(), "none");
+  await label.click();
+  await label.click();
+  assert.equal(await picker.getAttribute("aria-expanded"), "false");
+  assert.equal(await outline(), "none");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  assert.notEqual(await outline(), "none");
+});
+
+test("leaving a keyboard menu restores the keyboard highlight", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Picker" }).click();
+  const picker = page.getByRole("combobox", { name: "Color" });
+  await picker.press("Space");
+  await picker.press("End");
+  const menu = page.getByRole("listbox", { name: "Color" });
+  const active = () => menu.locator("[data-active]").allInnerTexts();
+  await menu.getByRole("option", { name: "Blue" }).hover();
+  assert.deepEqual(await active(), ["Blue"]);
+  await page.mouse.move(1, 1);
+  assert.deepEqual(await active(), ["Green"]);
+  await picker.press("Enter");
+  assert.equal(await picker.innerText(), "Green");
+});
+
+for (const modal of [false, true]) {
+  test(`without the Popover API, help escapes clipping in a ${modal ? "modal dialog" : "window"}`, async t => {
+    const { page, url } = await preview(t);
+    await page.addInitScript(() => { delete HTMLElement.prototype.showPopover; });
+    await page.goto(url + "#components");
+    await page.getByRole("option", { name: "Picker" }).click();
+    assert.equal(await page.getByRole("combobox", { name: "Color" }).evaluate(el => el.tagName), "SELECT");
+    await page.getByRole("option", { name: "Help tooltip" }).click();
+    const info = page.getByRole("button", { name: "About label color" });
+    await info.evaluate((el, modal) => {
+      if (modal) {
+        const dialog = document.body.appendChild(document.createElement("dialog"));
+        dialog.style.cssText = "width:100vw; height:100vh; padding:0";
+        dialog.append(document.getElementById("root"));
+        dialog.showModal();
+      }
+      el.parentElement.style.cssText = "display:inline-block; transform:translate(24px, 10px); overflow:hidden";
+    }, modal);
+    await info.click();
+    const anchor = await info.boundingBox();
+    const tip = page.getByRole("tooltip");
+    const bubble = await tip.boundingBox();
+    assert.ok(Math.abs(bubble.x + bubble.width / 2 - anchor.x - anchor.width / 2) <= 1);
+    assert.ok(bubble.y + bubble.height < anchor.y);
+    assert.ok(await tip.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(rect.x + 20, rect.y + 20));
+    }));
+    await page.keyboard.press("Escape");
+    assert.ok(await tip.isHidden());
+    if (modal) assert.ok(await page.getByRole("dialog").isVisible());
+  });
+}
+
+for (const kind of ["nonmodal", "nested", "modal", "stacked", "nested-stacked", "large text", "left edge", "right edge"]) {
+  test(`without the Popover API, help stays visible in a transformed dialog (${kind})`, async t => {
+    const resizeText = kind === "large text" || kind.endsWith("edge");
+    const { page, url } = await preview(t);
+    await page.addInitScript(() => {
+      delete HTMLElement.prototype.showPopover;
+      delete HTMLElement.prototype.hidePopover;
+    });
+    await page.goto(url + "#components");
+    await page.getByRole("option", { name: "Help tooltip" }).click();
+    const info = page.getByRole("button", { name: "About label color" });
+    await info.evaluate((el, { kind, resizeText }) => {
+      const root = document.getElementById("root");
+      let parent = root;
+      if (kind.startsWith("nested")) {
+        parent = parent.appendChild(document.createElement("dialog"));
+        parent.style.cssText = "width:80vw; height:70vh";
+        parent.showModal();
+      }
+      if (kind.endsWith("stacked")) {
+        parent = parent.appendChild(document.createElement("div"));
+        parent.style.cssText = "position:relative; z-index:20; height:400px; background:white";
+      }
+      const dialog = parent.appendChild(document.createElement("dialog"));
+      dialog.style.cssText = "width:300px; height:200px; inset:0; margin:auto; padding:0; z-index:5; transform:translate(32px, 5px); overflow:hidden";
+      const sample = dialog.appendChild(el.parentElement);
+      sample.style.cssText = "position:absolute; left:75px; bottom:20px";
+      if (resizeText) {
+        // The short text fits above the icon. A larger text size needs
+        // the extra space below it, even though the dialog hasn't moved.
+        dialog.style.height = "300px";
+        sample.style.bottom = "165px";
+        if (kind.endsWith("edge")) {
+          sample.style.left = sample.style.right = "0";
+          el.style.position = "absolute";
+          el.style[kind.startsWith("left") ? "left" : "right"] = "10px";
+        }
+      }
+      if (kind === "modal" || resizeText) dialog.showModal();
+      else dialog.show();
+    }, { kind, resizeText });
+    await info.click();
+    const tip = page.getByRole("tooltip");
+    const anchor = await info.boundingBox();
+    const bounds = await tip.boundingBox();
+    const x = anchor.x + anchor.width / 2;
+    assert.ok(bounds.x < x && x < bounds.x + bounds.width);
+    assert.ok(Math.abs(bounds.y + bounds.height + 20 - anchor.y - anchor.height / 2) <= 1);
+    assert.ok(await tip.evaluate(el => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return [left + 20, right - 20].every(x =>
+        [top + 20, bottom - 20].every(y => el.contains(document.elementFromPoint(x, y))));
+    }));
+    if (resizeText) {
+      // Measure the visible outline in screen coordinates. The body may
+      // shift away from the centre to fit the dialog, but its tip must
+      // still point at the icon when the text moves to the other side.
+      const apex = above => tip.locator("path").evaluate((path, above) => {
+        const matrix = path.getScreenCTM();
+        const length = path.getTotalLength();
+        let point = path.getPointAtLength(0).matrixTransform(matrix);
+        for (let offset = 0.5; offset < length; offset += 0.5) {
+          const p = path.getPointAtLength(offset).matrixTransform(matrix);
+          if (above ? p.y > point.y : p.y < point.y) point = p;
+        }
+        return { x: point.x, y: point.y };
+      }, above);
+      const before = await apex(true);
+      assert.ok(Math.abs(before.x - x) <= 1 && before.y > bounds.y + bounds.height && before.y < anchor.y);
+      await tip.evaluate(async el => {
+        await new Promise(requestAnimationFrame);
+        el.firstElementChild.style.font = "24px/32px sans-serif";
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
+      const after = await apex(false);
+      assert.ok(Math.abs(after.x - x) <= 1 && after.y < (await tip.boundingBox()).y && after.y > anchor.y + anchor.height);
+      await page.keyboard.press("End");
+      assert.ok(await tip.evaluate(el => {
+        const text = el.firstElementChild;
+        return text.scrollTop > 0 && text.scrollTop + text.clientHeight >= text.scrollHeight - 1;
+      }));
+    }
+    await page.keyboard.press("Escape");
+    assert.ok(await tip.isHidden());
+    assert.equal(await page.locator("dialog[open]").count(), kind.startsWith("nested") ? 2 : 1);
+  });
+}
+
+async function labeledHelp(t, fallback) {
+  const { page, url } = await preview(t);
+  if (fallback) await page.addInitScript(() => { delete HTMLElement.prototype.showPopover; });
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Help tooltip" }).click();
+  const info = page.getByRole("button", { name: "About label color" });
+  const tip = page.getByRole("tooltip");
+  await info.evaluate(button => {
+    const sample = button.parentElement;
+    const wrapper = document.createElement("label");
+    sample.replaceWith(wrapper);
+    wrapper.append(sample);
+  });
+  const label = page.locator("label").filter({ has: info });
+  const text = { position: { x: 10, y: 8 } };
+  return { page, info, tip, label, text };
+}
+
+for (const fallback of [false, true]) {
+  const mode = fallback ? "fallback" : "popover";
+  test(`clicking the label pins help already shown by Tab (${mode})`, async t => {
+    const { page, info, tip, label, text } = await labeledHelp(t, fallback);
+    await info.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    assert.ok(await info.evaluate(el => document.activeElement === el));
+    await tip.waitFor();
+    await label.click(text);
+    await page.mouse.move(1, 1);
+    assert.ok(await tip.isVisible());
+    assert.equal(await info.evaluate(el => getComputedStyle(el).outlineStyle), "none");
+    await label.click(text);
+    assert.ok(await tip.isHidden());
+  });
+
+  test(`a caption press keeps hovered help open until click or cancellation (${mode})`, async t => {
+    const { page, info, tip, label, text } = await labeledHelp(t, fallback);
+    for (const action of ["hold", "cross icon", "cancel"]) {
+      await info.hover();
+      await tip.waitFor();
+      await label.hover(text);
+      await page.mouse.down();
+      if (action !== "hold") {
+        await info.hover();
+        await label.hover(text);
+      }
+      // Hold past the grace period for moving from the icon to its bubble.
+      await page.waitForTimeout(250);
+      assert.ok(await tip.isVisible());
+      if (action === "cancel") await label.evaluate(el => el.addEventListener("click", e => e.preventDefault(), { once: true }));
+      await page.mouse.up();
+      await page.mouse.move(1, 1);
+      if (action === "cancel") await tip.waitFor({ state: "hidden" });
+      else {
+        await page.waitForTimeout(250);
+        assert.ok(await tip.isVisible());
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
+
+  test(`a drag from help to the label dismisses without forwarding a click (${mode})`, async t => {
+    const { page, tip, label, text } = await labeledHelp(t, fallback);
+    await label.click(text);
+    await tip.hover();
+    await page.mouse.down();
+    await label.hover(text);
+    await page.mouse.up();
+    assert.ok(await tip.isHidden());
+    await label.click(text);
+    assert.ok(await tip.isVisible());
+  });
+
+  test(`the label wrapping a help button toggles it once (${mode})`, async t => {
+    const { page, info, tip, label, text } = await labeledHelp(t, fallback);
+    await info.click();
+    await tip.waitFor();
+    await label.click(text);
+    assert.ok(await tip.isHidden());
+    assert.equal(await info.evaluate(el => getComputedStyle(el).outlineStyle), "none");
+    await label.click(text);
+    await tip.waitFor();
+    await tip.click();
+    assert.ok(await tip.isVisible());
+    await label.hover(text);
+    await page.mouse.down();
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    assert.ok(await tip.isHidden());
+    await label.click(text);
+    assert.ok(await tip.isVisible());
+  });
+}
+
+test("help is transient on focus and can be pinned or dismissed without changing the sample", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Help tooltip" }).click();
+  const info = page.getByRole("button", { name: "About label color" });
+  const tip = page.getByRole("tooltip");
+  await info.press("Enter");
+  await tip.waitFor();
+  assert.equal(await tip.getAttribute("id"), await info.getAttribute("aria-describedby"));
+  await page.keyboard.press("Escape");
+  assert.ok(await tip.isHidden());
+  await info.click();
+  await tip.waitFor();
+  await info.click();
+  assert.ok(await tip.isHidden());
+  await page.getByRole("option", { name: "Picker" }).click();
+  assert.equal(await page.getByRole("tooltip").count(), 0);
+});
+
+test("dismissing help draws it back toward the button and can be interrupted", async t => {
+  const { page, url } = await preview(t, undefined, { reducedMotion: "no-preference" });
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Help tooltip" }).click();
+  const info = page.getByRole("button", { name: "About label color" });
+  await info.click();
+  const tip = page.getByRole("tooltip");
+  const settle = () => tip.evaluate(async node => {
+    await Promise.all(node.getAnimations().map(animation => animation.finished));
+  });
+  await settle();
+  const open = await tip.boundingBox();
+  const closing = await info.evaluate(async button => {
+    const bubble = document.getElementById(button.getAttribute("aria-describedby"));
+    button.click();
+    await new Promise(requestAnimationFrame);
+    // Stop halfway through the exit instead of depending on a wall clock.
+    for (const animation of bubble.getAnimations({ subtree: true })) {
+      animation.pause();
+      animation.currentTime = animation.effect.getTiming().duration / 2;
+    }
+    const rect = bubble.getBoundingClientRect();
+    return { width: rect.width, y: rect.y, pointer: getComputedStyle(bubble).pointerEvents };
+  });
+  assert.ok(closing.width > 0 && closing.width < open.width);
+  assert.ok(closing.y > open.y);
+  assert.equal(closing.pointer, "none");
+  await info.click();
+  await settle();
+  assert.deepEqual(await tip.boundingBox(), open);
 });

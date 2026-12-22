@@ -1,6 +1,6 @@
 {
   "name": "@duoupdater/glass",
-  "version": "0.3.0-rc.0.1",
+  "version": "0.3.0-rc.1",
   "description": "Glass materials for HTML popovers and desktop windows, with optional React components",
   "license": "MIT",
   "homepage": "https://duoupdater.app/duoglass",
@@ -72,10 +72,14 @@
     "playground:build": "npm run build && tsc -p playground && esbuild playground/index.html playground/main.tsx playground/dark.css --outdir=playground/out --bundle --minify --loader:.html=copy --loader:.svg=dataurl"
   },
   "peerDependencies": {
-    "react": ">=18"
+    "react": ">=18",
+    "react-dom": ">=18"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "react-dom": {
       "optional": true
     }
   },

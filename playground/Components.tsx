@@ -1,4 +1,4 @@
-import { Checkbox, FormGroup, FormRow, Picker, Stepper } from "@duoupdater/glass/forms";
+import { Checkbox, FormGroup, FormRow, InfoButton, Picker, Stepper } from "@duoupdater/glass/forms";
 import { SearchField, SidebarList, SidebarToggle, ToolbarButton } from "@duoupdater/glass/navigation";
 import { Window, WindowControls } from "@duoupdater/glass/window";
 import "@duoupdater/glass/forms.css";
@@ -17,6 +17,7 @@ const groups = [
   { id: "forms", label: "Forms", items: [
     { id: "checkbox", label: "Checkbox" },
     { id: "picker", label: "Picker" },
+    { id: "info", label: "Help tooltip" },
     { id: "stepper", label: "Stepper" },
     { id: "row", label: "Form row" },
     { id: "group", label: "Form group" },
@@ -55,6 +56,8 @@ function Sample({ id, markDirty }: { id: string; markDirty: () => void }) {
         checked={icons} onChange={setIcons} />
     </div>}
     {id === "picker" && picker}
+    {id === "info" && <span>Label color <InfoButton label="About label color"
+      text="The label color applies to new documents. Existing documents keep their current color." /></span>}
     {id === "stepper" && <Stepper label={`Columns · ${count}`} min={1} max={6} value={count} onChange={setCount} />}
     {id === "row" && <FormRow description="Used for new documents.">{picker}</FormRow>}
     {id === "group" && <FormGroup heading="Appearance" footer="Applies to new documents.">

@@ -60,6 +60,11 @@ pointer capture, blur and canvas changes cancel a drag.
 | Accounts | GitHub, Alcove, Xcode, Remote Hosts |
 | Library | Ignored, Diagnostics |
 
+The sidebar takes a subtle tint from the selected page near the top,
+fading toward the bottom. Switch between Automatic Updates and
+Notifications to see the change from teal to red. The tint transitions
+over 280 ms when motion is enabled.
+
 The field takes focus on opening with the sidebar visible. Search matches
 localized page names, descriptions, aliases, settings and card titles.
 The web catalog includes 44 setting entries plus three synthetic app
@@ -92,8 +97,23 @@ Dock icon moves the badge to the menu bar. App runtime tags and the check
 animation also affect the menu. The App Store picker offers incremental
 updates only for an existing incremental selection, as in the pinned build.
 The sample starts on full downloads. Changing the vendor and TestFlight
-pickers updates the descriptions. Info buttons expand in place until the
-overlay work in P6.
+pickers updates the descriptions.
+
+The English schedule control measures about 159 × 24 points. The six
+rows of its glass menu are 24 points high. The checked row lines up with
+the field unless the desktop edge limits placement. Hovering another
+row moves the highlight and leaves the check in place. Escape cancels a
+mouse selection without adding a blue outline. Tab navigation keeps a
+visible focus ring on the closed control.
+
+The four info buttons show floating explanations. The native Setapp
+popover measures 348 × 118 points in English, plus a curved pointer.
+The web demo uses the same 320-point text column and 14-point padding
+where space permits. Click to keep reading, or preview the explanation
+by hovering or focusing the button. The row and scroll position stay put.
+With motion enabled the bubble expands from its pointer and shrinks back
+toward the icon on dismissal. The menu fades in place. Test both by
+reopening partway through dismissal.
 
 Holding a stepper arrow makes an immediate change, then repeats at 100 ms
 intervals after 450 ms. A roughly one-second hold up and down on the same
@@ -126,8 +146,9 @@ comes from the browser. Home and End reach the limits.
 
 ### Remaining visual and platform differences
 
-Font rendering, SVG icons and browser-native picker menus vary by platform.
-Headless WebKit rendered a sharper background grid than Safari. Safari 27.2
+Font rendering and SVG icons vary by platform. Older browsers without
+the Popover API retain the native select. Headless WebKit and Firefox
+screenshots omitted backdrop blur visible in their macOS windows. Safari 27.2
 in this environment did not report the system Reduce Transparency setting
 through the media query. Chrome emulation verified the solid surfaces and
 reduced-motion behavior. The phone layout keeps the existing static figure.

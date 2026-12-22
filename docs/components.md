@@ -3,7 +3,7 @@
 [Playground](https://duoupdater.app/duoglass#components) ·
 [Sample source](../playground/Components.tsx) · [Install from source](../README.md#build-from-source)
 
-These entries are in the `0.3.0-rc.0` source build. Pack the checkout
+These entries are in the `0.3.0-rc.1` source build. Pack the checkout
 before installing it in a consumer. Each group has its own CSS import.
 Use React 18 or newer for the interactive components. Supply text in the
 reader's language, including accessible labels for icon buttons.
@@ -12,7 +12,7 @@ reader's language, including accessible labels for icon buttons.
 
 ```tsx
 import { useState } from "react";
-import { Checkbox, FormGroup, FormRow, Picker, Stepper } from "@duoupdater/glass/forms";
+import { Checkbox, FormGroup, FormRow, InfoButton, Picker, Stepper } from "@duoupdater/glass/forms";
 import "@duoupdater/glass/forms.css";
 
 export function GridOptions() {
@@ -22,7 +22,8 @@ export function GridOptions() {
   return (
     <FormGroup heading="Grid" footer="Applies to new documents.">
       <FormRow>
-        <Checkbox label="Show grid" checked={visible} onChange={show} />
+        <Checkbox label="Show grid" checked={visible} onChange={show}
+          accessory={<InfoButton label="About the grid" text="Grid lines are hidden when you print." />} />
       </FormRow>
       <FormRow description="Choose a line color.">
         <Picker label="Color" trailing value={color} disabled={!visible}
@@ -44,8 +45,21 @@ export function GridOptions() {
   both toggle the field. The optional `accessory` is outside the label
   so a help button can act independently.
 - `Picker` takes string values, labels and optional per-option `disabled`
-  flags. It uses a native select. `trailing` aligns the control to the
-  far edge when space permits. An `accessory` sits beside the label.
+  flags. `trailing` aligns the control to the far edge when space permits.
+  An `accessory` sits beside the label. Before hydration and without the
+  Popover API the field uses a native select. With the API, a focused
+  combobox opens a glass list. Click a row or drag from the field and
+  release on another row. Use arrows, Home, End or type a prefix to
+  highlight a choice. Enter or Space commits it. Escape cancels.
+- `InfoButton` takes a localized accessible `label` and plain `text`.
+  Hover or focus to preview the tooltip. Click or tap to keep it open.
+  Click again, press Escape or move focus away to dismiss it. The
+  tooltip floats above the button and flips below near the top edge.
+  When text overflows, use the arrow keys, Page Up, Page Down, Home or
+  End to scroll while focus stays on the button. Forms use React DOM
+  for a portal in browsers without the Popover API.
+- Both popups use the viewport by default. Add `data-dg-desktop=""` to
+  a containing element to keep them within the visible part of a demo.
 - `Stepper` takes an integer within inclusive `min` and `max` bounds.
   Include the visible value in `label`. Use the up and down arrows, Home
   and End, or hold a button to repeat. Use `increaseLabel` and

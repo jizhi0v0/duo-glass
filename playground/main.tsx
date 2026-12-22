@@ -246,7 +246,7 @@ function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
           }}>
           {frame ? (
             <section key={windows.key} className={`stage finder-stage ${wallpaper.id}`} aria-label="Window preview"
-              data-pointer-focus={pointerFocus || undefined}
+              data-dg-desktop="" data-pointer-focus={pointerFocus || undefined}
               onKeyDownCapture={event => {
                 // Holding Enter must not trigger the newly focused restore button.
                 if (event.key === "Enter" && event.repeat) {

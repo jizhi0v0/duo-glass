@@ -43,8 +43,9 @@ import "@duoupdater/glass/material.css";
 ```
 
 The CSS and callout helper have no runtime dependencies. The optional
-components use React 18 or newer. The wallpaper effect also requires
-Canvas 2D and `ResizeObserver`.
+components use React 18 or newer. For the forms entry point, install
+the matching React DOM version as well. The wallpaper effect also
+requires Canvas 2D and `ResizeObserver`.
 
 ### Customize the glass
 
@@ -75,7 +76,7 @@ with your manifest and lockfile for reproducible installs.
 The package contains CSS, ES modules, TypeScript declarations and the
 license. The editor and its artwork stay in the source repository.
 
-The source build at `0.3.0-rc.0` adds [window controls, navigation and
+The source build at `0.3.0-rc.1` adds [window controls, navigation and
 forms](docs/components.md). Use the packed checkout for those APIs.
 The v0.2.0 release links above still point to the published version.
 
@@ -119,7 +120,8 @@ no settings data or results. Narrow screens get a smaller frame and sidebar.
 
 Choose [Components](https://duoupdater.app/duoglass#components) for individual
 controls. Filter by name, Tab into the list and use the arrow keys to change
-examples. Try a disabled color, a grouped form or a press-and-hold stepper.
+examples. Try the glass color picker, a help tooltip, a grouped form
+or the press-and-hold stepper.
 Hover over the green light on the frame for tiling options. Double-click its
 title bar to fill the canvas or restore the previous position.
 
@@ -335,7 +337,9 @@ shapeCallout(box, outline, 150, false);
 Call after layout and again when the anchor, size, radius or bleed changes.
 The third argument is the trigger's horizontal center measured from the
 callout's left edge, in untransformed CSS pixels. Pass `true` when the
-callout is above the trigger. Reserve 11px for the pointer. Use a uniform
+callout is above the trigger. By default the pointer stops at the corners.
+For a tooltip near the edge, pass `true` as the fifth argument to narrow the
+adjacent corner and keep the tip aligned. Reserve 11px for the pointer. Use a uniform
 radius and supply the bleed in pixels. The SVG mask and the outline share
 one path. The host must allow data-URL images. The caller manages dismissal,
 focus, positioning and any observers.

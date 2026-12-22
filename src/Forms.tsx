@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type PointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useFormPopup, usePopoverSupport } from "./formPopup.js";
+
+export { Picker } from "./Picker.js";
 
 export function FormGroup({ heading, footer, children }: {
   heading?: string;
@@ -42,23 +46,85 @@ export function Checkbox({ label, description, accessory, checked, disabled, onC
   </div>;
 }
 
-export function Picker<T extends string>({ label, value, options, disabled, onChange, accessory, trailing }: Field & {
-  value: T;
-  options: readonly { value: T; label: string; disabled?: boolean }[];
-  onChange: (value: T) => void;
-  accessory?: ReactNode;
-  trailing?: boolean;
-}) {
+/** A non-interactive help bubble. Click or tap to keep reading after leaving the icon. */
+export function InfoButton({ label, text }: { label: string; text: string }) {
   const id = useId();
-  return <div className="dg-picker" data-trailing={trailing || undefined}>
-    <div><label htmlFor={id}>{label}</label>{accessory}</div>
-    <span>
-      <select id={id} disabled={disabled} value={value} onChange={e => onChange(e.target.value as T)}>
-        {options.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}
-      </select>
-      <svg viewBox="0 0 10 14" aria-hidden="true"><path d="M2 5 5 2l3 3M2 9l3 3 3-3" /></svg>
-    </span>
-  </div>;
+  const enhanced = usePopoverSupport();
+  const [mode, show] = useState<"hover" | "focus" | "pinned" | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const cancel = () => clearTimeout(timer.current);
+  const dismiss = useCallback(() => {
+    clearTimeout(timer.current);
+    show(null);
+  }, []);
+  // A caption can be pressed while the pointer is crossing the gap
+  // from the icon. Resume the grace period on release in case the
+  // consumer cancels the forwarded click. A successful click pins it.
+  const holdPreview = useCallback((keep: boolean) => {
+    clearTimeout(timer.current);
+    if (!keep) timer.current = window.setTimeout(() => show(state => state === "hover" ? null : state), 160);
+  }, []);
+  const { trigger, surface, beginPress, holdingLabel, activateTrigger } =
+    useFormPopup(!!mode, dismiss, { onLabelPressChange: holdPreview });
+  const leave = (event: PointerEvent) => holdPreview(holdingLabel(event));
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const bubble = <span ref={surface} className="dg-form-popup dg-tooltip" id={id} role="tooltip"
+    popover={enhanced ? "manual" : undefined} hidden={!enhanced && !mode} aria-hidden={!mode}
+    onPointerEnter={cancel} onPointerLeave={leave} onMouseDown={event => event.preventDefault()}>
+    {/* An overflowing element can otherwise become a Tab stop during exit. */}
+    <span tabIndex={-1}>{text}</span>
+    <svg aria-hidden="true"><path /></svg>
+  </span>;
+  return <>
+    <button {...trigger} type="button" className="dg-info" aria-label={label} aria-describedby={id}
+      onPointerEnter={event => {
+        cancel();
+        if (mode || event.pointerType === "touch") return;
+        timer.current = window.setTimeout(() => {
+          if (!trigger.ref.current?.matches(":hover") || document.querySelector('.dg-form-popup[aria-hidden="false"]')) return;
+          show("hover");
+        }, 500);
+      }}
+      onPointerLeave={leave} onPointerDown={event => { cancel(); beginPress(event); }}
+      onFocus={event => {
+        if (event.currentTarget.matches(":focus-visible")) {
+          cancel();
+          show("focus");
+        }
+      }}
+      onBlur={() => { if (mode === "focus") dismiss(); }}
+      onKeyDown={event => {
+        if (!mode || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+        // Keep focus on the icon so Tab still moves to the next control.
+        const content = surface.current!.firstElementChild!;
+        const end = content.scrollHeight - content.clientHeight;
+        if (!end) return;
+        const page = Math.max(18, content.clientHeight - 18);
+        const next: Record<string, number> = {
+          ArrowUp: content.scrollTop - 18, ArrowDown: content.scrollTop + 18,
+          PageUp: content.scrollTop - page, PageDown: content.scrollTop + page,
+          Home: 0, End: end,
+        };
+        if (next[event.key] === undefined) return;
+        event.preventDefault();
+        content.scrollTop = next[event.key];
+      }}
+      onClick={event => {
+        if (!activateTrigger(event)) return;
+        cancel();
+        show(mode === "pinned" ? null : "pinned");
+      }}>
+      <svg viewBox="0 0 14 14" aria-hidden="true">
+        <circle cx="7" cy="7" r="5.9" /><path d="M6 6.7h1.2v3H6m1.2 0h1.2M7 4.2h.01" />
+      </svg>
+    </button>
+    {/* A nonmodal dialog can clip the bubble. Only a modal makes the rest
+        of the page inert, so keep the fallback inside that layer. */}
+    {!enhanced && mode ? createPortal(bubble, trigger.ref.current?.closest(
+      CSS.supports("selector(:modal)") ? "dialog:modal" : "dialog[open]"
+    ) ?? document.body) : bubble}
+  </>;
 }
 
 /** A controlled integer stepper. The spinbutton owns keyboard focus. */
