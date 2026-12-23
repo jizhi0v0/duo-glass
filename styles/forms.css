@@ -201,6 +201,12 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
   -webkit-user-select: none;
   cursor: default;
 }
+@media (prefers-contrast: no-preference) {
+  .dg-picker-menu:where([role=listbox]) {
+    --dg-glass: light-dark(rgb(255 255 255 / .69), rgb(104 99 95 / .36));
+    color: light-dark(#272626, #e3e2e2);
+  }
+}
 .dg-picker-menu::before {
   border-radius: calc(13px + var(--dg-bleed));
   mask: linear-gradient(black, black) content-box;
@@ -223,7 +229,8 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
   border-radius: 7px;
 }
 .dg-picker-items [aria-disabled=true] { opacity: .45; }
-.dg-picker-items [data-active] { color: white; background: #007aff; }
+.dg-picker-items [data-active],
+.dg-picker-menu[data-reselected] [aria-selected=true] { color: white; background: #007aff; }
 .dg-picker-items svg {
   position: absolute;
   width: 12px;
@@ -280,19 +287,32 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
     scale: 1;
     transition: scale .24s linear(0, .52 20%, .91 42%, 1.017 65%, 1);
   }
+  .dg-tooltip[role=tooltip]:popover-open {
+    transition: scale .47s linear(0, .43 12%, .78 22%, .91 32%, 1 41%, 1.016 51%, 1.01 71%, 1.002 90%, 1);
+  }
   @starting-style {
     .dg-tooltip:popover-open { scale: .12; }
   }
   .dg-tooltip[aria-hidden=true]:popover-open { scale: .04; }
+  /* A second choice of the same value clears the highlight for one
+     beat, restores it, then fades the glass and its contents together. */
+  .dg-picker-menu[data-reselected]:popover-open { --dg-fade-delay: 90ms; }
+  .dg-picker-menu[data-reselected]:popover-open [aria-selected=true] {
+    animation: dg-picker-confirm 40ms step-end;
+  }
+  @keyframes dg-picker-confirm {
+    from { color: inherit; background-color: transparent; }
+  }
   .dg-form-popup[aria-hidden=true]:popover-open {
     transition: box-shadow .18s ease-out, scale .18s ease-out;
+    transition-delay: var(--dg-fade-delay, 0s);
     box-shadow: none;
   }
   /* Opacity on the parent would cut off the backdrop during dismissal. */
   .dg-form-popup[aria-hidden=true]:popover-open::before,
   .dg-form-popup[aria-hidden=true]:popover-open::after,
   .dg-form-popup[aria-hidden=true]:popover-open > * {
-    animation: dg-form-fade .18s ease-out forwards;
+    animation: dg-form-fade .18s ease-out var(--dg-fade-delay, 0s) forwards;
   }
   @keyframes dg-form-fade { to { opacity: 0; } }
 }
@@ -314,7 +334,8 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
 }
 @media (forced-colors: active) {
   .dg-picker [role=combobox], .dg-picker-menu { border: 1px solid ButtonText; }
-  .dg-picker-items [data-active] { forced-color-adjust: none; color: HighlightText; background: Highlight; }
+  .dg-picker-items [data-active],
+  .dg-picker-menu[data-reselected] [aria-selected=true] { forced-color-adjust: none; color: HighlightText; background: Highlight; }
   .dg-tooltip > svg { stroke: CanvasText; }
 }
 

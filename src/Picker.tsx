@@ -15,18 +15,22 @@ export function Picker<T extends string>({ label, value, options, disabled, onCh
   const id = useId();
   const enhanced = usePopoverSupport();
   const selected = options.findIndex(option => option.value === value);
-  const [active, setActive] = useState<number | null>(null);
+  // A number tracks the open row. A string remembers the confirmed value
+  // only for the closing animation, even if the options change mid-fade.
+  const [cursor, setActive] = useState<number | T | null>(null);
+  const active = typeof cursor === "number" ? cursor : null;
   const open = active !== null && !disabled && !!options.length;
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const endDrag = useCallback(() => { drag.current = null; }, []);
   const keyboardRow = useRef(-1);
   const search = useRef({ text: "", time: 0 });
-  const close = useCallback(() => {
+  const finish = useCallback((confirmed: T | null) => {
     endDrag();
-    setActive(null);
+    setActive(confirmed);
     keyboardRow.current = -1;
     search.current.text = "";
   }, [endDrag]);
+  const close = useCallback(() => finish(null), [finish]);
   const locatePress = useCallback((menu: HTMLElement) => {
     if (!drag.current) return;
     // Clamping at the desktop edge can place a different row under the
@@ -44,8 +48,9 @@ export function Picker<T extends string>({ label, value, options, disabled, onCh
   function choose(index: number) {
     const option = options[index];
     if (!option || option.disabled || disabled) return;
+    if (option.value === value) return finish(value);
     close();
-    if (option.value !== value) onChange(option.value);
+    onChange(option.value);
   }
 
   function highlight(index: number) {
@@ -129,6 +134,7 @@ export function Picker<T extends string>({ label, value, options, disabled, onCh
       <svg viewBox="0 0 10 14" aria-hidden="true"><path d="M2 5 5 2l3 3M2 9l3 3 3-3" /></svg>
       {enhanced && <span ref={surface} id={id + "-options"} className="dg-form-popup dg-picker-menu"
         role="listbox" aria-label={label} popover="manual" aria-hidden={!open}
+        data-reselected={cursor === value || undefined}
         onPointerLeave={() => { if (open) highlight(keyboardRow.current); }}
         onPointerDown={event => { beginPress(event); }}
         // Keep focus on the combobox through both mouse clicks and synthetic

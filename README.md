@@ -125,7 +125,10 @@ no settings data or results. Narrow screens get a smaller frame and sidebar.
 
 Choose [Components](https://duoupdater.app/duoglass#components) for individual
 controls. Click the current example in the inspector to search by name or
-group, then press Enter to open the highlighted result. Use the previous
+group, then press Enter to open the highlighted result. In this checkout,
+both searches also accept export names such as `InfoButton` and
+`useWindowStack`. Expand **Import** under the selector to copy the
+selected API's import and any matching stylesheet. Use the previous
 and next buttons to step through the catalog, even with the sidebar hidden.
 In the window sidebar, filter the list, Tab into it and use the arrow keys
 to change examples. Try the glass color picker, a help tooltip, a grouped form

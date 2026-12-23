@@ -128,8 +128,15 @@ function MenuLevel({ id, items, label, anchor, root, close, back }: {
     observer.observe(menu);
     const stopObserving = observeDialog(menu, observer, place);
     if (stage) observer.observe(stage);
+    const origin = root.getBoundingClientRect();
     const outside = (event: Event) => {
       if (!(event.target instanceof Node) || menu.contains(event.target)) return;
+      // A sidebar can dispatch a pending scroll after keyboard focus has
+      // already moved to this menu. Only its anchor's movement matters.
+      if (event.type === "scroll" && !root.contains(event.target)) {
+        const rect = root.getBoundingClientRect();
+        if (origin.x === rect.x && origin.y === rect.y) return;
+      }
       if (event.type === "pointerdown" && root.contains(event.target)) {
         // The trigger owns its click. Do not blur the open menu in between.
         if (event.target === root || (event.target instanceof Element && event.target.closest("button") === root)) {

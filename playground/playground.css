@@ -280,6 +280,7 @@ h1 span:last-child {
 .previews button[aria-pressed=true] { color: var(--accent); background: #eff3ff; border-color: #849aff; }
 .component-picker {
   min-height: 68px;
+  margin-bottom: 4px;
   gap: 2px;
   align-items: center;
   padding: 5px;
@@ -300,6 +301,25 @@ h1 span:last-child {
 .component-choice small { display: block; font-size: 12px; font-weight: 450; color: var(--muted); font-variant-numeric: tabular-nums; }
 .component-picker > [role="group"] { display: flex; }
 .component-picker > [role="group"] button { width: 34px; height: 38px; }
+.component-imports summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 520;
+  font-size: 13px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.component-imports summary::-webkit-details-marker { display: none; }
+.component-imports summary:hover { background: #f1f3f7; }
+.component-imports summary svg { width: 16px; height: 16px; }
+.component-imports summary svg:last-child { margin-left: auto; }
+.component-imports[open] summary svg:last-child { transform: rotate(180deg); }
+.component-imports .row { font-size: 12px; color: var(--muted); }
+.component-imports .primary { flex: none; }
 .component-browser {
   padding: 12px;
   height: min(536px, 88dvh);
@@ -433,8 +453,9 @@ hr { border: none; border-top: 1px solid var(--line); margin: 25px 0; }
 dialog { width: min(480px, 94vw); color: inherit; box-shadow: 0 16px 70px #15172836; }
 dialog::backdrop { background: #11132c59; }
 dialog p { margin-block: 16px; color: var(--muted); overflow-wrap: anywhere; }
-dialog pre { padding: 16px; background: #171b28; color: #e2ebff; margin-block: 12px 20px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
-dialog code { font-size: 12px; }
+dialog pre, .component-imports pre { padding: 16px; background: #171b28; color: #e2ebff; margin-block: 12px 20px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+dialog code, .component-imports code { font-size: 12px; }
+.component-imports pre { padding: 12px; margin-block: 4px 8px; line-height: 1.5; }
 dialog button[aria-label="Close"] { padding: 7px; }
 .opaque-note { display: none; }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

@@ -1,36 +1,44 @@
-const groups = [
+type Example = { id: string; label: string; symbol: string; entry?: string };
+
+const groups: { id: string; label: string; items: Example[] }[] = [
   { id: "forms", label: "Forms", items: [
-    { id: "checkbox", label: "Checkbox" },
-    { id: "text", label: "Text field" },
-    { id: "segments", label: "Segmented control" },
-    { id: "picker", label: "Picker" },
-    { id: "info", label: "Help tooltip" },
-    { id: "stepper", label: "Stepper" },
-    { id: "row", label: "Form row" },
-    { id: "group", label: "Form group" },
+    { id: "checkbox", label: "Checkbox", symbol: "Checkbox" },
+    { id: "text", label: "Text field", symbol: "TextField" },
+    { id: "segments", label: "Segmented control", symbol: "SegmentedControl" },
+    { id: "picker", label: "Picker", symbol: "Picker" },
+    { id: "info", label: "Help tooltip", symbol: "InfoButton" },
+    { id: "stepper", label: "Stepper", symbol: "Stepper" },
+    { id: "row", label: "Form row", symbol: "FormRow" },
+    { id: "group", label: "Form group", symbol: "FormGroup" },
   ] },
   { id: "navigation", label: "Navigation", items: [
-    { id: "search", label: "Search field" },
-    { id: "sidebar", label: "Sidebar list" },
-    { id: "button", label: "Toolbar button" },
-    { id: "lights", label: "Window controls" },
-    { id: "stack", label: "Window stack" },
+    { id: "search", label: "Search field", symbol: "SearchField" },
+    { id: "sidebar", label: "Sidebar list", symbol: "SidebarList" },
+    { id: "button", label: "Toolbar button", symbol: "ToolbarButton" },
+    { id: "lights", label: "Window controls", symbol: "WindowControls", entry: "window" },
+    { id: "stack", label: "Window stack", symbol: "useWindowStack", entry: "desktop" },
   ] },
   { id: "overlays", label: "Overlays", items: [
-    { id: "menu", label: "Action menu" },
-    { id: "popover", label: "Interactive popover" },
-    { id: "sheet", label: "Sheet" },
-    { id: "alert", label: "Alert" },
+    { id: "menu", label: "Action menu", symbol: "ActionMenu" },
+    { id: "popover", label: "Interactive popover", symbol: "Popover" },
+    { id: "sheet", label: "Sheet", symbol: "Sheet" },
+    { id: "alert", label: "Alert", symbol: "Alert" },
   ] },
   { id: "collections", label: "Collections", items: [
-    { id: "tabs", label: "Tab strip" },
-    { id: "sources", label: "Source list" },
-    { id: "progress", label: "Progress" },
-    { id: "detail", label: "Detail pane" },
+    { id: "tabs", label: "Tab strip", symbol: "TabStrip" },
+    { id: "sources", label: "Source list", symbol: "SourceList" },
+    { id: "progress", label: "Progress", symbol: "Progress" },
+    { id: "detail", label: "Detail pane", symbol: "DetailPane" },
   ] },
 ];
 
-export const examples = groups.flatMap(group => group.items.map(item => ({ ...item, group: group.label })));
+export const examples = groups.flatMap(group => group.items.map(item => {
+  const source = "@duoupdater/glass/" + (item.entry ?? group.id);
+  const code = `import { ${item.symbol} } from "${source}";`;
+  // The stack hook has no visual surface of its own.
+  const imports = item.symbol === "useWindowStack" ? code : code + `\nimport "${source}.css";`;
+  return { ...item, group: group.label, imports };
+}));
 
 export function currentExample(id = "checkbox") {
   return examples.find(item => item.id === id)!;
@@ -39,6 +47,7 @@ export function currentExample(id = "checkbox") {
 export function filterExamples(search: string) {
   const query = search.trim().toLowerCase();
   return groups.map(group => group.label.toLowerCase().includes(query) ? group : {
-    ...group, items: group.items.filter(item => item.label.toLowerCase().includes(query)),
+    ...group, items: group.items.filter(item =>
+      item.label.toLowerCase().includes(query) || item.symbol.toLowerCase().includes(query)),
   });
 }

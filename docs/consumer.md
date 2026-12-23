@@ -15,13 +15,14 @@ library checkout. Both pages work from local files after the build.
 ```sh
 npm ci
 work=$(mktemp -d)
+archive="duoupdater-glass-$(node -p 'require("./package.json").version').tgz"
 npm pack --pack-destination "$work"
 cp -R examples/panel examples/reading-list "$work/"
 cd "$work/panel"
-npm install ../duoupdater-glass-0.3.0.tgz
+npm install "../$archive"
 npm run build
 cd "$work/reading-list"
-npm install ../duoupdater-glass-0.3.0.tgz react@19 react-dom@19 @types/react@19 @types/react-dom@19
+npm install "../$archive" react@19 react-dom@19 @types/react@19 @types/react-dom@19
 npm run build
 ```
 
@@ -85,17 +86,17 @@ npm run test:consumer -- /path/to/duoupdater-glass-0.2.0.tgz
 Playground in WebKit and installs a fresh package in three isolated
 projects. `test:consumer` checks CSS without React, and both React 18
 and 19. It validates module resolution, lockfile integrity, TypeScript,
-the component guide's TSX examples, server rendering, hydration, editing,
+the component guide's TSX examples, every Playground import, server rendering, hydration, editing,
 keyboard navigation and narrow layouts. It checks window restoration with
 reduced motion and during an animated fold, then resizes the desktop while
 the window is closed or minimized. npm needs
 registry access or a populated cache for the example dependencies.
 
 Pass an earlier trusted archive as the positional argument to run upgrade
-checks. They verify that the previous package's entry points remain
-available, compile the same [0.2 API example](../tests/legacy.tsx) before
+checks. They verify that the previous package's entry points and named
+runtime exports remain available, compile the same [0.2 API example](../tests/legacy.tsx) before
 and after updating the dependency, and repeat the clean install from the new
-lockfile. Set `GLASS_TARBALL` to test a particular 0.3.0
+lockfile. Set `GLASS_TARBALL` to test a particular
 archive. Otherwise the test packs this checkout. `BROWSER` selects the
 engine for both browser suites. Playwright WebKit and Safari are separate
 checks. For Safari, open the local pages and follow the interactions above.
@@ -104,3 +105,33 @@ The library package includes styles, ES modules, declarations, a README
 and the license. The examples, Playground, source tests and application
 stay in their source trees. See [the roadmap](../ROADMAP.md) for
 native measurements and the remaining deployment checks.
+
+## P15 · Compatibility before 1.0
+
+The 0.3.0 baseline exports nine stylesheets and 29 JavaScript values
+across nine modules. Import the named paths below under `@duoupdater/glass/`.
+The package has no root entry. Use the public types from each module
+instead of importing files from `dist/`.
+
+| Module | Named values | Styles for the surface |
+| --- | --- | --- |
+| `callout` | `shapeCallout` | `material.css` for the callout |
+| `react` | `GlassHighlights` | `material.css` |
+| `refraction` | `WallpaperRefraction`, `DEFAULT_OFFSET` | `material.css` |
+| `window` | `Window`, `WindowControls` | `window.css` |
+| `desktop` | `WindowSurface`, `applicationLayout`, `useWindowStack` | `desktop.css` and `window.css` for windows. The hook works alone. |
+| `navigation` | `SearchField`, `SidebarList`, `SidebarToggle`, `ToolbarButton` | `navigation.css` |
+| `forms` | `Checkbox`, `FormGroup`, `FormRow`, `InfoButton`, `Picker`, `SegmentedControl`, `Stepper`, `TextField` | `forms.css` |
+| `overlays` | `ActionMenu`, `Alert`, `Popover`, `Sheet` | `overlays.css` includes forms |
+| `collections` | `DetailPane`, `Progress`, `SourceList`, `TabStrip` | `collections.css` includes overlays |
+
+`material.css` loads `base.css` and the dark appearance from `dark.css`.
+Use those two entries separately for manual theme switching.
+
+Before tagging a stable major, decide which CSS variables, class names
+and compound component members to support long term. A runtime export
+comparison cannot detect a removed type, a changed callback contract
+or a visual regression. Compare the declarations with the last published
+archive, run the consumer and interaction suites, and record any migration
+steps. Check the published package and deployed site separately after a
+release.

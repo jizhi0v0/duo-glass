@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { examples as components } from "../playground/componentCatalog.ts";
 import { launchBrowser } from "./browser.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -28,8 +29,8 @@ function installed(dir, archive) {
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.integrity, "sha512-" + createHash("sha512").update(readFileSync(archive)).digest("base64"));
   copyFileSync(join(root, "tests/exports.mjs"), join(dir, "exports.mjs"));
-  execFileSync(process.execPath, ["exports.mjs"], { cwd: dir, stdio: "inherit" });
-  return pkg;
+  const entries = JSON.parse(execFileSync(process.execPath, ["exports.mjs"], { cwd: dir, encoding: "utf8" }));
+  return { pkg, entries };
 }
 
 function legacy(dir) {
@@ -48,6 +49,11 @@ function includeTypeChecks(dir) {
   const examples = [...guide.matchAll(/^```tsx\r?\n([\s\S]*?)^```/gm)];
   assert.ok(examples.length, "Expected runnable TSX examples in the component guide");
   examples.forEach(([, code], index) => writeFileSync(join(dir, "guide-" + index + ".tsx"), code));
+  // Compile the exact snippets offered by the Playground against the installed
+  // package. The consumer also resolves side-effect imports of stylesheets.
+  for (const { id, imports, symbol } of components) {
+    writeFileSync(join(dir, "component-" + id + ".tsx"), imports + "\nexport default " + symbol + ";\n");
+  }
 }
 
 async function open(t, browser, dir, options = {}) {
@@ -240,12 +246,11 @@ test("installed DuoGlass", async t => {
         filter: file => !["dist", "node_modules", "package-lock.json"].includes(basename(file)),
       });
       const peers = version ? ["react", "react-dom", "@types/react", "@types/react-dom"].map(name => name + "@" + version) : [];
-      let priorExports = [];
+      let prior;
       if (previous) {
         npm(dir, "install", ...options, "../prior.tgz", ...peers);
-        const before = installed(dir, join(temp, "prior.tgz"));
-        assert.notEqual(before.version, manifest.version);
-        priorExports = Object.keys(before.exports);
+        prior = installed(dir, join(temp, "prior.tgz"));
+        assert.notEqual(prior.pkg.version, manifest.version);
         if (version) legacy(dir);
         else npm(dir, "run", "build");
         npm(dir, "install", ...options, "../candidate.tgz");
@@ -253,10 +258,13 @@ test("installed DuoGlass", async t => {
         npm(dir, "install", ...options, "../candidate.tgz", ...peers);
       }
       npm(dir, "ci", ...options);
-      const pkg = installed(dir, candidate);
+      const { pkg, entries } = installed(dir, candidate);
       assert.equal(pkg.version, manifest.version);
       assert.deepEqual(pkg.exports, manifest.exports);
-      for (const entry of priorExports) assert.ok(Object.hasOwn(pkg.exports, entry), "Missing prior export " + entry);
+      for (const [entry, names] of Object.entries(prior?.entries ?? {})) {
+        assert.ok(Object.hasOwn(entries, entry), "Missing prior entry " + entry);
+        for (const name of names) assert.ok(entries[entry].includes(name), `Missing ${name} from ${entry}`);
+      }
       if (version) {
         legacy(dir);
         includeTypeChecks(dir);

@@ -4,12 +4,41 @@ Build a complete web recreation of DuoUpdater and an open-source collection
 of macOS-style components that other applications can use independently.
 Each milestone advances both projects.
 
+## P11–P15 · 0.3.1-rc.1
+
+Implementation and local validation completed on 2026-12-23. The
+[site integration plan](https://github.com/jizhi0v0/duo-updater-site/blob/main/docs/duo-glass-plan.md)
+tracks the candidate archive and Playground together. The published
+npm baseline is [0.3.0](https://www.npmjs.com/package/@duoupdater/glass/v/0.3.0).
+
+| Stage | What changed | Verified locally |
+| --- | --- | --- |
+| **P11 · Native fidelity** | Calibrated the schedule menu and Setapp help against signed DuoUpdater 0.5.50 (182). | [Motion and materials](docs/fidelity.md) at 680 × 492 in both appearances. Reselecting a value restores the highlight during dismissal without repeating `onChange`. |
+| **P12 · Small screens and touch** | The home page uses matching light and dark illustrations on phones and with scripting disabled. | Checked translated descriptions, download links, narrow layouts and simulated touch, rotation and zoom. |
+| **P13 · Components and accessibility** | Both searches find all 21 examples by export name. Each example offers its imports. | Checked focus return, quick reopening, disabled controls and reduced effects. Returning to a copy button cannot revive an earlier clipboard result. |
+| **P14 · Regression checks** | The [site comparison](https://github.com/jizhi0v0/duo-updater-site#compare-two-production-builds) separates still captures from native frame timing. | Compared ten scenes, sampled intermediate frames and checked idle activity and scrolling in both directions. |
+| **P15 · Stable API preparation** | Documented the [public entry points](docs/consumer.md#p15--compatibility-before-10) and compiled the Playground imports in clean consumers. | All 18 export paths, 29 runtime exports and 20 declaration files were preserved. Tested CSS alone, React 18 and 19, hydration and upgrades from 0.2.0 and 0.3.0. |
+
+## Open work before 1.0
+
+- [ ] Test rotation, zoom, scrolling and dismissal on a physical iPhone
+  and iPad. Repeat search, help and copy recovery with VoiceOver. The
+  current evidence covers simulators, browser input and accessibility trees.
+- [ ] Decide which CSS variables, class names and compound component
+  members are public. Document supported behavior and migration examples
+  for any contract that changes.
+- [ ] For the next package release, verify the registry download in the
+  [consumer examples](docs/consumer.md) and compare it with the site's
+  pinned archive and standalone Playground.
+
+## Published baseline
+
 **P10 · [DuoGlass 0.3.0](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.0)** · [Installation and upgrades](docs/consumer.md) ·
 [Component guide](docs/components.md) · [Desktop session](docs/updater.md#p9--desktop-session)
 
 Install `@duoupdater/glass@0.3.0` from npm or download the release archive.
 The [Playground](https://duoupdater.app/duoglass#components) groups the
-examples by task and supports search by component or group name.
+examples by task. The candidate adds lookup by export name.
 
 ## P3–P9 · Settings and desktop windows
 
@@ -27,8 +56,8 @@ application state and sample data.
 | P8 | Search the app list, read notes and simulate updates and restores. | Tab strip, source list, progress bar and ring, detail pane |
 | P9 | Open auxiliary windows, cycle focus, inspect shared history, quit and relaunch. | Window ordering, activation, dismissal and restoration |
 
-See the [measurements and checks](docs/updater.md). The site pins the
-0.3.0 npm archive in its `vendor/` directory.
+See the [measurements and checks](docs/updater.md). The site keeps a
+versioned archive in `vendor/` and records its integrity in the lockfile.
 
 ## Shipped in 0.2.0
 
@@ -57,7 +86,7 @@ installations and system changes in the browser. Give each reusable component
 a standalone example without DuoUpdater imports. Preserve plain HTML and CSS
 where practical, with optional React components for composition and behavior.
 
-## Milestones
+## P3–P10 milestones
 
 | Stage | DuoUpdater Web | DuoGlass and native behavior to verify |
 | --- | --- | --- |

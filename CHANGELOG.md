@@ -1,5 +1,18 @@
 # DuoGlass changes
 
+## 0.3.1-rc.1 · Release candidate
+
+- Choosing the current picker value briefly restores its highlight during
+  dismissal. Help expands and settles around the pointer. Both respect
+  reduced motion. See [the reference measurements](docs/fidelity.md).
+- Keep an action menu open when a separate sidebar finishes scrolling
+  after the user has opened the menu with the keyboard.
+- Find examples by export name in both Playground searches. Expand the
+  selected import and copy it into a React project. Reopen the browser
+  or export dialog with Enter immediately after Escape.
+- Compile the Playground imports in isolated consumers and compare named
+  runtime exports on upgrade. The public entry points are unchanged.
+
 ## 0.3.0
 
 [Release archive](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.0) ·

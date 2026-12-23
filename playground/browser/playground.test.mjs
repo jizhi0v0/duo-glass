@@ -369,6 +369,168 @@ test("a compact inspector opens a component even when the window is minimized", 
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
 });
 
+test("the inspector dialogs reopen on Enter immediately after Escape", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  for (const [name, title] of [[/^Browse components/, "Browse components"], ["Export", "Export material"]]) {
+    const trigger = page.getByRole("button", { name });
+    const dialog = page.getByRole("dialog", { name: title });
+    await trigger.press("Enter");
+    await dialog.waitFor();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "Close" }).press("Enter");
+    assert.ok(await trigger.evaluate(el => el === document.activeElement));
+  }
+});
+
+test("the inspector and sidebar find public exports and keep imports in sync", async t => {
+  const { page, url } = await preview(t);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      async writeText(text) { window.copied = text; },
+    } });
+  });
+  await page.goto(url + "#components");
+  const browse = page.getByRole("button", { name: /^Browse components/ });
+  const dialog = page.getByRole("dialog", { name: "Browse components" });
+  const search = dialog.getByRole("searchbox");
+  const filter = page.getByRole("searchbox", { name: "Find a component" });
+  await browse.press("Enter");
+  assert.ok(await search.evaluate(el => document.getElementById(el.getAttribute("aria-describedby"))?.textContent.includes("Down Arrow")));
+  await search.fill("  InFoBuTtOn  ");
+  assert.deepEqual(await dialog.getByRole("option").allInnerTexts(), ["Help tooltip"]);
+  await search.press("Enter");
+  await page.getByRole("button", { name: "About label color" }).waitFor();
+  const summary = page.locator(".component-imports summary");
+  await summary.press("Enter");
+  const imports = page.locator(".component-imports");
+  const code = imports.locator("pre code");
+  const copy = imports.getByRole("button", { name: "Copy imports" });
+  await page.keyboard.press("Tab");
+  assert.equal(await code.textContent(), 'import { InfoButton } from "@duoupdater/glass/forms";\nimport "@duoupdater/glass/forms.css";');
+  assert.ok(await copy.evaluate(el => el === document.activeElement));
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => window.copied), await code.textContent());
+  assert.equal(await imports.getByRole("status").innerText(), "Copied");
+  await filter.fill("useWindowStack");
+  await page.getByRole("option", { name: "Window stack" }).click();
+  assert.equal(await imports.getByRole("status").innerText(), "");
+  assert.equal(await code.textContent(), 'import { useWindowStack } from "@duoupdater/glass/desktop";');
+  await browse.click();
+  await search.fill("ActionMenu");
+  await search.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(await filter.inputValue(), "useWindowStack");
+  assert.equal(await summary.innerText(), "Import useWindowStack");
+  await page.getByRole("button", { name: "Previous component" }).click();
+  assert.match(await code.textContent(), /glass\/window\.css/);
+  await page.setViewportSize({ width: 320, height: 640 });
+  assert.ok(await imports.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth));
+});
+
+test("a failed copy selects only the current snippet, including in Export", async t => {
+  const { page, url } = await preview(t);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText() { return new Promise((_, reject) => { window.deny = reject; }); },
+    } });
+  });
+  await page.goto(url + "#components");
+  const imports = page.locator(".component-imports");
+  const copy = imports.getByRole("button", { name: "Copy imports" });
+  await imports.locator("summary").click();
+  await copy.click();
+  await page.getByRole("button", { name: "Next component" }).click();
+  await page.evaluate(() => window.deny());
+  assert.equal(await page.evaluate(() => getSelection().toString()), "");
+  assert.equal(await imports.getByRole("status").innerText(), "");
+  await copy.click();
+  await page.evaluate(() => window.deny());
+  assert.equal(await page.evaluate(() => getSelection().toString()), await imports.locator("pre code").textContent());
+  await page.getByRole("button", { name: "Export" }).click();
+  const dialog = page.getByRole("dialog", { name: "Export material" });
+  await dialog.getByRole("button", { name: "Copy CSS" }).click();
+  await dialog.getByRole("button", { name: "JSON", exact: true }).click();
+  await page.evaluate(() => window.deny());
+  assert.equal(await dialog.getByRole("status").innerText(), "");
+  await dialog.getByRole("button", { name: "Copy JSON" }).click();
+  await page.evaluate(() => window.deny());
+  assert.equal(await page.evaluate(() => getSelection().toString()), await dialog.locator("pre code").textContent());
+});
+
+test("leaving and returning to Copy imports never revives a pending request", async t => {
+  const { page, url } = await preview(t);
+  await page.addInitScript(() => {
+    window.pending = [];
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText(text) {
+        return new Promise((resolve, reject) => window.pending.push({ text, resolve, reject }));
+      },
+    } });
+  });
+  await page.goto(url + "#components");
+  const imports = page.locator(".component-imports");
+  const copy = imports.getByRole("button", { name: "Copy imports" });
+  const dialog = page.getByRole("dialog", { name: "Export material" });
+  await imports.locator("summary").click();
+  for (const [copyExport, outcome] of [[false, "reject"], [false, "resolve"], [true, "reject"], [true, "resolve"]]) {
+    await copy.click();
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await dialog.waitFor();
+    if (copyExport) {
+      await dialog.getByRole("button", { name: "Copy CSS" }).click();
+      assert.equal(await page.evaluate(() => {
+        const latest = window.pending.pop();
+        latest.resolve();
+        return latest.text;
+      }), await dialog.locator("pre code").textContent());
+      await dialog.getByText("Copied", { exact: true }).waitFor();
+    }
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    // Moving focus back must not make the earlier request current again.
+    await copy.focus();
+    const selection = await imports.locator("summary").evaluate(async (node, outcome) => {
+      getSelection().selectAllChildren(node);
+      const selected = getSelection().toString();
+      window.pending.shift()[outcome]();
+      await new Promise(requestAnimationFrame);
+      return selected;
+    }, outcome);
+    assert.ok(selection.includes("Import Checkbox"));
+    assert.equal(await page.evaluate(() => getSelection().toString()), selection);
+    assert.equal(await imports.getByRole("status").innerText(), "");
+  }
+  await copy.click();
+  await page.evaluate(() => window.pending.shift().resolve());
+  await imports.getByText("Copied", { exact: true }).waitFor();
+});
+
+test("a delayed clipboard denial keeps the text selected in the foreground dialog", async t => {
+  const { page, url } = await preview(t);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText() { return new Promise((_, reject) => { window.deny = reject; }); },
+    } });
+  });
+  await page.goto(url + "#components");
+  const imports = page.locator(".component-imports");
+  await imports.locator("summary").click();
+  await imports.getByRole("button", { name: "Copy imports" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const css = page.getByRole("dialog", { name: "Export material" }).locator("pre code");
+  await css.evaluate(async node => {
+    getSelection().selectAllChildren(node);
+    window.deny();
+    await new Promise(requestAnimationFrame);
+  });
+  assert.equal(await page.evaluate(() => getSelection().toString()), await css.textContent());
+  await page.keyboard.press("Escape");
+  assert.equal(await imports.getByRole("status").innerText(), "");
+});
+
 test("the layout menu returns keyboard focus, and a moving fill can be canceled", async t => {
   const { page, url } = await preview(t);
   await page.setViewportSize({ width: 1520, height: 900 });
@@ -499,6 +661,53 @@ test("picker keyboard navigation skips disabled options and keeps focus on the t
   await picker.press("Space");
   await page.keyboard.press("Tab");
   assert.equal(await picker.getAttribute("aria-expanded"), "false");
+});
+
+test("choosing the current value confirms once while the picker already yields input", async t => {
+  const { page, url } = await preview(t, undefined, { reducedMotion: "no-preference" });
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Picker" }).click();
+  const picker = page.getByRole("combobox", { name: "Color" });
+  const menu = page.getByRole("listbox", { name: "Color" });
+  await picker.press("Space");
+  const frames = await menu.getByRole("option", { selected: true }).evaluate(async row => {
+    const list = row.parentElement, popup = list.parentElement;
+    const color = () => getComputedStyle(row).backgroundColor;
+    const highlight = color();
+    row.click();
+    await Promise.resolve();
+    const animations = [...list.getAnimations(), ...row.getAnimations()];
+    for (const animation of animations) animation.pause();
+    function at(ms) {
+      for (const animation of animations) animation.currentTime = ms;
+      return { color: color(), opacity: Number(getComputedStyle(list).opacity) };
+    }
+    return {
+      highlight, off: at(16), on: at(65), fade: at(170),
+      inert: popup.inert, pointer: getComputedStyle(popup).pointerEvents,
+    };
+  });
+  assert.equal(frames.inert, true);
+  assert.equal(frames.pointer, "none");
+  assert.equal(await picker.getAttribute("aria-expanded"), "false");
+  assert.equal(await picker.getAttribute("aria-activedescendant"), null);
+  assert.equal(await menu.count(), 0);
+  assert.notEqual(frames.off.color, frames.highlight);
+  assert.deepEqual(frames.on, { color: frames.highlight, opacity: 1 });
+  assert.equal(frames.fade.color, frames.highlight);
+  assert.ok(frames.fade.opacity > 0 && frames.fade.opacity < 1);
+
+  // A new gesture supersedes the unfinished confirmation.
+  await picker.press("Space");
+  await picker.press("End");
+  assert.equal(await menu.locator("[data-active]").innerText(), "Green");
+  await picker.press("Escape");
+  await page.locator(".dg-picker-menu:popover-open").waitFor({ state: "detached" });
+  assert.equal(await picker.innerText(), "Blue");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await picker.press("Space");
+  await picker.press("Enter");
+  assert.equal(await page.locator(".dg-picker-menu:popover-open").count(), 0);
 });
 
 test("a forwarded label click keeps pointer focus until keyboard navigation", async t => {
@@ -780,7 +989,23 @@ test("dismissing help draws it back toward the button and can be interrupted", a
   await page.goto(url + "#components");
   await page.getByRole("option", { name: "Help tooltip" }).click();
   const info = page.getByRole("button", { name: "About label color" });
-  await info.click();
+  const widths = await info.evaluate(async button => {
+    const bubble = document.getElementById(button.getAttribute("aria-describedby"));
+    button.click();
+    await new Promise(requestAnimationFrame);
+    const scale = bubble.getAnimations().find(a => a.transitionProperty === "scale");
+    scale.pause();
+    const widths = [55, 150, 240, 335].map(ms => {
+      scale.currentTime = ms;
+      return bubble.getBoundingClientRect().width / bubble.offsetWidth;
+    });
+    scale.finish();
+    return widths;
+  });
+  assert.ok(widths[0] > .4 && widths[0] < .6);
+  assert.ok(widths[1] > .88 && widths[1] < .97);
+  assert.ok(widths[2] > 1 && widths[2] < 1.025);
+  assert.ok(widths[3] > 1 && widths[3] < widths[2]);
   const tip = page.getByRole("tooltip");
   const settle = () => tip.evaluate(async node => {
     await Promise.all(node.getAnimations().map(animation => animation.finished));
@@ -843,6 +1068,31 @@ test("context and button menus skip disabled items, transfer focus and dismiss o
   await trigger.click();
   await page.locator(".component-stage").click({ position: { x: 20, y: 90 } });
   assert.equal(await menus.count(), 0);
+});
+
+test("an action menu stays open on sidebar scroll and dismisses when its trigger moves", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  const item = page.getByRole("option", { name: "Action menu" });
+  await item.click();
+  const trigger = page.getByRole("button", { name: "Actions ⌄" });
+  const menu = page.getByRole("menu");
+  await trigger.press("ArrowDown");
+  const scrolled = await item.evaluate(async row => {
+    const list = row.closest(".dg-list");
+    const start = list.scrollTop;
+    list.scrollTop = start ? 0 : list.scrollHeight;
+    await new Promise(requestAnimationFrame);
+    return list.scrollTop !== start;
+  });
+  assert.ok(scrolled);
+  assert.equal(await menu.count(), 1);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await menu.nth(1).waitFor();
+  await page.evaluate(() => window.scrollBy(0, 32));
+  await menu.first().waitFor({ state: "detached" });
+  assert.ok(await trigger.evaluate(node => node === document.activeElement));
 });
 
 test("a sheet owns focus, cancels a picker first and keeps unapplied edits local", async t => {

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Check, CodeXml, Copy, Moon, RotateCcw, Sun, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CodeXml, Moon, RotateCcw, Sun, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -6,6 +6,8 @@ import { DEFAULT_OFFSET } from "@duoupdater/glass/refraction";
 import { Preview, variables, wallpapers, type Material, type Settings, type Values } from "./Preview";
 import { WindowPreview } from "./WindowPreview";
 import { ComponentPicker } from "./ComponentPicker";
+import { CodeSample } from "./CodeSample";
+import { useInspectorDialog } from "./useInspectorDialog";
 import { PreviewIcon } from "./PreviewIcon";
 import { useWindowScene } from "./useWindowScene";
 import "@duoupdater/glass/base.css";
@@ -44,10 +46,8 @@ function Export({ mode, material, values, settings, windowState, close }: {
   windowState: { active: boolean; sidebar: boolean };
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const code = useRef<HTMLElement>(null);
+  const dialog = useInspectorDialog(close);
   const [format, setFormat] = useState<"CSS" | "JSON">("CSS");
-  const [status, setStatus] = useState("");
   const properties = Object.entries(variables(values)).map(([key, value]) => `    ${key}: ${value};`).join("\n");
   const css = `@media (prefers-color-scheme: ${mode}) {
   .dg-${material} {
@@ -58,45 +58,29 @@ ${properties}
   const effects = material === "window" ? panel : material === "frame" ? windowState : {};
   const text = format === "CSS" ? css : JSON.stringify({ version: 1, mode, material, css: variables(values), ...effects }, null, 2);
 
-  useLayoutEffect(() => { dialog.current!.showModal(); }, []);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      if (code.current?.textContent === text) setStatus("Copied");
-    } catch {
-      if (code.current?.textContent !== text) return;
-      getSelection()?.selectAllChildren(code.current);
-      setStatus("Copy the selected text manually.");
-    }
-  }
-
   return (
-    <dialog className="dg-popup" ref={dialog} aria-label="Export material" onClose={close}>
+    <dialog className="dg-popup" {...dialog} aria-label="Export material">
       <div className="row">
         <h2>Export .dg-{material}</h2>
-        <button aria-label="Close" onClick={() => dialog.current?.close()}><X size={18} /></button>
+        <button aria-label="Close" onClick={close}><X size={18} /></button>
       </div>
       <p>Load <code>@duoupdater/glass/{material === "frame" ? "window" : "material"}.css</code> before your overrides.</p>
       <div className="segments">
         {(["CSS", "JSON"] as const).map((f) => (
-          <button key={f} aria-pressed={format === f} onClick={() => { setFormat(f); setStatus(""); }}>{f}</button>
+          <button key={f} aria-pressed={format === f} onClick={() => setFormat(f)}>{f}</button>
         ))}
       </div>
-      <pre><code ref={code}>{text}</code></pre>
-      {material === "window" && (
-        <p>{panel.highlights ? "Include <GlassHighlights />." : "Omit <GlassHighlights />."}{" "}
-          {panel.offset ? `Place <WallpaperRefraction target={panel} offset={${panel.offset}} /> before the window on an opaque wallpaper.` : "Omit <WallpaperRefraction />."}</p>
-      )}
-      {material === "callout" && <p>Run <code>shapeCallout</code> after layout and whenever the size, anchor or radius changes.</p>}
-      {material === "frame" && (
-        <p>Use <code>{windowState.active ? "<Window>" : "<Window active={false}>"}</code>{" "}
-          {windowState.sidebar ? "with" : "without"} <code>{"<Window.Sidebar />"}</code>.</p>
-      )}
-      <div className="row">
-        <span role="status">{status}</span>
-        <button className="primary" onClick={copy}>{status === "Copied" ? <Check /> : <Copy />} Copy {format}</button>
-      </div>
+      <CodeSample key={text} text={text} label={format}>
+        {material === "window" && (
+          <p>{panel.highlights ? "Include <GlassHighlights />." : "Omit <GlassHighlights />."}{" "}
+            {panel.offset ? `Place <WallpaperRefraction target={panel} offset={${panel.offset}} /> before the window on an opaque wallpaper.` : "Omit <WallpaperRefraction />."}</p>
+        )}
+        {material === "callout" && <p>Run <code>shapeCallout</code> after layout and whenever the size, anchor or radius changes.</p>}
+        {material === "frame" && (
+          <p>Use <code>{windowState.active ? "<Window>" : "<Window active={false}>"}</code>{" "}
+            {windowState.sidebar ? "with" : "without"} <code>{"<Window.Sidebar />"}</code>.</p>
+        )}
+      </CodeSample>
     </dialog>
   );
 }
@@ -237,7 +221,10 @@ function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
           disabled={frame ? !windows.dirty : !Object.keys(settings).length} onClick={reset}>
           <RotateCcw /><span>Reset</span>
         </button>
-        <button className="primary" aria-label="Export" disabled={empty} onClick={() => setExporting(true)}><CodeXml /><span>Export</span></button>
+        <button className="primary" aria-label="Export" aria-haspopup="dialog" disabled={empty} onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setExporting(true);
+        }}><CodeXml /><span>Export</span></button>
       </header>
       <div className="workspace">
         <div className="canvas" data-mode={mode} style={{ colorScheme: mode }}
