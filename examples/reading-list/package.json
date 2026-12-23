@@ -1,0 +1,12 @@
+{
+  "name": "reading-list",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node dist/render.js > index.html && esbuild client.tsx --bundle --outfile=client.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

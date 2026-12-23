@@ -2,6 +2,7 @@ import {
   useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent,
 } from "react";
+import { observeDialog, popupSpace } from "./overlaySpace.js";
 import { shapeCallout } from "./callout.js";
 
 const useLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -23,32 +24,14 @@ export function revealOption(row: HTMLElement) {
 
 function position(button: HTMLElement, popup: HTMLElement, desktop: Element | null) {
   const anchor = button.getBoundingClientRect();
-  const area = desktop?.getBoundingClientRect();
-  let left = Math.max(0, area?.left ?? 0) + 6;
-  let top = Math.max(0, area?.top ?? 0) + 6;
-  let right = Math.min(document.documentElement.clientWidth, area?.right ?? Infinity) - 6;
-  let bottom = Math.min(document.documentElement.clientHeight, area?.bottom ?? Infinity) - 6;
-  let centerX = anchor.left + anchor.width / 2;
-  let centerY = anchor.top + anchor.height / 2;
-  // A transformed modal contains even fixed-position descendants. Map both
-  // the anchor and available space into its scrolling padding box.
-  const host = popup.hasAttribute("popover") ? null : popup.offsetParent;
-  if (host instanceof HTMLElement && host.localName === "dialog") {
-    const rect = host.getBoundingClientRect();
-    const x = (v: number) => (v - rect.left) * host.offsetWidth / rect.width - host.clientLeft + host.scrollLeft;
-    const y = (v: number) => (v - rect.top) * host.offsetHeight / rect.height - host.clientTop + host.scrollTop;
-    centerX = x(centerX);
-    centerY = y(centerY);
-    left = Math.max(x(left), host.scrollLeft + 6);
-    top = Math.max(y(top), host.scrollTop + 6);
-    right = Math.min(x(right), host.scrollLeft + host.clientWidth - 6);
-    bottom = Math.min(y(bottom), host.scrollTop + host.clientHeight - 6);
-  }
+  const { left, top, right, bottom, x: localX, y: localY } = popupSpace(popup, desktop, 6);
+  const centerX = localX(anchor.left + anchor.width / 2);
+  const centerY = localY(anchor.top + anchor.height / 2);
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
   const content = popup.firstElementChild as HTMLElement;
   popup.style.maxWidth = Math.max(0, right - left) + "px";
 
-  if (popup.getAttribute("role") === "tooltip") {
+  if (popup.classList.contains("dg-tooltip")) {
     // Leave room for the curved pointer and a small gap next to the icon.
     const above = centerY - top - 20;
     const below = bottom - centerY - 20;
@@ -59,7 +42,7 @@ function position(button: HTMLElement, popup: HTMLElement, desktop: Element | nu
     const x = clamp(centerX - popup.offsetWidth / 2, left, right - popup.offsetWidth);
     popup.style.left = x + "px";
     popup.style.top = (up ? centerY - popup.offsetHeight - 20 : centerY + 20) + "px";
-    shapeCallout(popup, popup.querySelector("path")!, centerX - x, up, true);
+    shapeCallout(popup, popup.querySelector<SVGPathElement>(":scope > svg > path")!, centerX - x, up, true);
     return;
   }
 
@@ -77,12 +60,12 @@ function position(button: HTMLElement, popup: HTMLElement, desktop: Element | nu
 
 /** Use the browser's top layer without moving the control out of its window's
  * colour scheme, the accessibility tree or its React event hierarchy. */
-export function useFormPopup(open: boolean, dismiss: () => void, { afterShow, onLabelPressChange }: {
+export function useFormPopup<T extends HTMLElement = HTMLSpanElement>(open: boolean, dismiss: () => void, { afterShow, onLabelPressChange }: {
   afterShow?: (popup: HTMLElement) => void;
   onLabelPressChange?: (held: boolean) => void;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const surface = useRef<HTMLSpanElement>(null);
+  const surface = useRef<T>(null);
   // The click can arrive after Control is released or even after the popup
   // closes and reopens. Track its ownership independently of the popup.
   const press = useRef<{
@@ -169,6 +152,7 @@ export function useFormPopup(open: boolean, dismiss: () => void, { afterShow, on
     const popup = surface.current;
     if (!popup) return;
     if (!open) {
+      popup.inert = true;
       // Safari removes the top layer immediately on hidePopover(). The
       // popup is already inert to pointers and hidden from assistive tech.
       if (!popup.hidePopover || !popup.matches(":popover-open")) return;
@@ -181,6 +165,7 @@ export function useFormPopup(open: boolean, dismiss: () => void, { afterShow, on
       return () => { reopened = true; };
     }
     const button = ref.current!;
+    popup.inert = false;
     const desktop = button.closest("[data-dg-desktop]");
     const place = () => {
       if (!button.getClientRects().length || button.closest("[inert], [data-inactive]")) return dismiss();
@@ -198,15 +183,13 @@ export function useFormPopup(open: boolean, dismiss: () => void, { afterShow, on
       }
       if (layer) popup.style.zIndex = String(layer + 1);
     }
-    if (popup.getAttribute("role") === "tooltip") popup.firstElementChild!.scrollTop = 0;
+    if (popup.classList.contains("dg-tooltip")) popup.firstElementChild!.scrollTop = 0;
     place();
     afterShow?.(popup);
     const observer = new ResizeObserver(place);
     observer.observe(button);
     observer.observe(popup);
-    if (!popup.hasAttribute("popover") && popup.parentElement?.localName === "dialog") {
-      observer.observe(popup.parentElement);
-    }
+    const stopObserving = observeDialog(popup, observer, place);
     if (desktop) observer.observe(desktop);
     const origin = button.getBoundingClientRect();
     const outside = (event: Event) => {
@@ -236,10 +219,15 @@ export function useFormPopup(open: boolean, dismiss: () => void, { afterShow, on
     };
     const keyboard = (event: KeyboardEvent) => {
       if (event.isComposing) return;
-      if (event.key === "Tab") dismiss();
+      const interactive = popup.getAttribute("role") === "dialog";
+      if (event.key === "Tab" && !interactive) dismiss();
+      // A picker in a popover handles its own Escape before the parent.
+      if (interactive && popup.querySelector('.dg-form-popup[aria-hidden="false"], [role="menu"]')) return;
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
+      if (event.repeat) return;
+      if (interactive) button.focus({ preventScroll: true });
       dismiss();
     };
     document.addEventListener("keydown", keyboard, true);
@@ -252,6 +240,7 @@ export function useFormPopup(open: boolean, dismiss: () => void, { afterShow, on
       // menu. A keyboard dismissal must also cancel its pending click.
       if (press.current) press.current.ignoreClick = true;
       observer.disconnect();
+      stopObserving?.();
       document.removeEventListener("keydown", keyboard, true);
       for (const type of events) document.removeEventListener(type, outside, true);
       window.removeEventListener("resize", dismiss);

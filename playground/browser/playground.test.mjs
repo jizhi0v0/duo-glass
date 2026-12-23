@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import test from "node:test";
-import { webkit } from "playwright";
+import { launchBrowser } from "../../tests/browser.mjs";
 
 // Use a real HTTP cache. Playwright's request interception disables it.
 const files = new Map(Object.entries({
@@ -24,7 +24,7 @@ async function preview(t, respond = (_, send) => send(), options = {}) {
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
-  const browser = await webkit.launch();
+  const browser = await launchBrowser();
   t.after(() => browser.close());
   const page = await browser.newPage({ colorScheme: "light", reducedMotion: "reduce", ...options });
   page.setDefaultTimeout(4000);
@@ -35,7 +35,7 @@ async function preview(t, respond = (_, send) => send(), options = {}) {
 }
 
 for (const sheet of ["/main.css", "/dark.css"]) {
-  test(`WebKit reads the first preset when ${sheet} arrives last`, async t => {
+  test(`the inspector reads the first preset when ${sheet} arrives last`, async t => {
     const { page, url, revalidated } = await preview(t, (path, send) => path === sheet ? setTimeout(send, 270) : send());
     const tint = page.getByRole("slider", { name: "Tint opacity" });
     const blur = page.getByRole("slider", { name: "Blur" });
@@ -70,7 +70,7 @@ test("Settings keeps its own layout and leaves search text out of Export", async
   await page.goto(url + "#settings");
   const button = name => page.getByRole("button", { name, exact: true });
   const frame = page.getByRole("group", { name: "System Settings window" });
-  const search = page.getByRole("searchbox");
+  const search = frame.getByRole("searchbox", { name: "Search settings" });
   await frame.waitFor();
   const start = await frame.boundingBox();
   assert.equal(start.width, 740);
@@ -87,7 +87,7 @@ test("Settings keeps its own layout and leaves search text out of Export", async
   await page.keyboard.press("Escape");
   await button("Popover").click();
   await page.locator(".dg-window").waitFor();
-  await button("Settings").click();
+  await button("Windows").click();
   assert.equal(await search.inputValue(), "A local query");
   await button("Clear search").click();
   assert.equal(await search.inputValue(), "");
@@ -253,7 +253,7 @@ test("the component example skips disabled options and keeps its own selection",
   assert.ok(await search.evaluate(el => el === document.activeElement));
   await page.getByRole("option", { name: "Checkbox", exact: true }).click();
   await page.keyboard.press("End");
-  assert.equal(await page.getByRole("option", { name: "Form group" }).getAttribute("aria-selected"), "true");
+  assert.equal(await page.getByRole("option", { name: "Detail pane" }).getAttribute("aria-selected"), "true");
   await page.getByRole("option", { name: "Sidebar list" }).click();
   const colors = page.getByRole("listbox", { name: "Colors" });
   assert.ok(await colors.getByRole("option").last().isDisabled());
@@ -261,10 +261,112 @@ test("the component example skips disabled options and keeps its own selection",
   await page.keyboard.press("End");
   assert.equal(await colors.getByRole("option").nth(1).getAttribute("aria-selected"), "true");
   await page.getByRole("option", { name: "Form group" }).click();
-  await page.getByRole("button", { name: "Window", exact: true }).click();
+  await page.getByRole("button", { name: "Windows", exact: true }).click();
   await page.locator(".finder-toolbar").waitFor();
   await page.getByRole("button", { name: "Components", exact: true }).click();
   assert.equal(await page.getByRole("option", { name: "Form group" }).getAttribute("aria-selected"), "true");
+});
+
+test("preview categories follow history and reopen the last window scene", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url);
+  const editor = page.getByRole("complementary", { name: "Material editor" });
+  const button = name => editor.getByRole("button", { name, exact: true });
+  await button("Menu").click();
+  await page.getByRole("group", { name: "Sort by" }).waitFor();
+  await button("Windows").click();
+  await button("Stack").click();
+  await page.getByRole("group", { name: "Front window" }).waitFor();
+  assert.equal(new URL(page.url()).hash, "#stack");
+  await button("Components").click();
+  await page.getByRole("checkbox", { name: "Show labels" }).waitFor();
+  await button("Windows").click();
+  await page.getByRole("group", { name: "Front window" }).waitFor();
+  assert.equal(await button("Stack").getAttribute("aria-pressed"), "true");
+  await page.goBack();
+  await page.getByRole("checkbox", { name: "Show labels" }).waitFor();
+  assert.equal(await button("Components").getAttribute("aria-pressed"), "true");
+  await page.goForward();
+  await page.getByRole("group", { name: "Front window" }).waitFor();
+  await button("Popover").click();
+  await button("Callout").click();
+  assert.equal(await page.getByRole("button", { name: "About refraction" }).getAttribute("aria-expanded"), "true");
+});
+
+test("the inspector finds groups and examples without committing canceled searches", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  const browse = page.getByRole("button", { name: /^Browse components/ });
+  const dialog = page.getByRole("dialog", { name: "Browse components" });
+  const search = dialog.getByRole("searchbox");
+  const sidebar = page.getByRole("listbox", { name: "Components", exact: true });
+  const filter = page.getByRole("searchbox", { name: "Find a component" });
+  await filter.fill("check");
+  await browse.press("Enter");
+  assert.ok(await search.evaluate(el => el === document.activeElement));
+  await search.fill("no results".repeat(40));
+  await dialog.getByText("No matching components").waitFor();
+  await search.press("Enter");
+  assert.ok(await dialog.isVisible());
+  await search.fill("  CoLLections ");
+  await search.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await browse.evaluate(el => el === document.activeElement));
+  assert.equal(await filter.inputValue(), "check");
+  assert.equal(await sidebar.getByRole("option", { name: "Checkbox" }).getAttribute("aria-selected"), "true");
+  await browse.click();
+  await search.fill("detail");
+  await search.press("Enter");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await browse.evaluate(el => el === document.activeElement));
+  assert.equal(await filter.inputValue(), "");
+  const option = sidebar.getByRole("option", { name: "Detail pane" });
+  assert.equal(await option.getAttribute("aria-selected"), "true");
+  const list = await sidebar.boundingBox(), row = await option.boundingBox();
+  assert.ok(row.y >= list.y && row.y + row.height <= list.y + list.height);
+  await page.getByRole("button", { name: "Next component" }).click();
+  await page.getByRole("checkbox", { name: "Show labels" }).waitFor();
+  await page.getByRole("button", { name: "Previous component" }).click();
+  assert.equal(await option.getAttribute("aria-selected"), "true");
+  await filter.fill("check");
+  await browse.click();
+  await dialog.getByRole("option", { name: "Detail pane" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(await filter.inputValue(), "");
+  const revealed = await option.boundingBox();
+  assert.ok(revealed.y >= list.y && revealed.y + revealed.height <= list.y + list.height);
+  await page.getByRole("listbox", { name: "Documents" }).getByRole("option", { name: "Index" }).click();
+  await sidebar.evaluate(el => { el.scrollTop = 0; });
+  assert.ok((await option.boundingBox()).y >= list.y + list.height);
+  await browse.click();
+  await dialog.getByRole("option", { name: "Detail pane" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  const repeated = await option.boundingBox();
+  assert.ok(repeated.y >= list.y && repeated.y + repeated.height <= list.y + list.height);
+  assert.ok(await page.getByText("1. Introduction · 2. Illustrations").isVisible());
+  await browse.click();
+  await search.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await browse.evaluate(el => el === document.activeElement));
+  await page.getByRole("button", { name: "Reset" }).click();
+  await page.getByRole("checkbox", { name: "Show labels" }).waitFor();
+});
+
+test("a compact inspector opens a component even when the window is minimized", async t => {
+  const { page, url } = await preview(t, undefined, { hasTouch: true, viewport: { width: 320, height: 640 } });
+  await page.goto(url + "#components");
+  const browse = page.getByRole("button", { name: /^Browse components/ });
+  await page.getByRole("button", { name: "Minimize Components" }).tap();
+  await page.getByRole("button", { name: "Restore Components" }).waitFor();
+  await browse.tap();
+  const catalog = page.getByRole("dialog");
+  await catalog.getByRole("searchbox").fill("overlays");
+  await catalog.getByRole("option", { name: "Interactive popover" }).tap();
+  await page.getByRole("button", { name: "Label options", exact: true }).waitFor();
+  assert.ok(await browse.evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
 });
 
 test("the layout menu returns keyboard focus, and a moving fill can be canceled", async t => {
@@ -703,4 +805,217 @@ test("dismissing help draws it back toward the button and can be interrupted", a
   await info.click();
   await settle();
   assert.deepEqual(await tip.boundingBox(), open);
+});
+
+test("context and button menus skip disabled items, transfer focus and dismiss one level at a time", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Action menu" }).click();
+  const trigger = page.getByRole("button", { name: "Actions ⌄" });
+  const menus = page.getByRole("menu");
+  await trigger.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await menus.nth(1).waitFor();
+  assert.ok(await page.getByRole("menuitemcheckbox", { name: "Blue" }).isChecked());
+  await page.keyboard.press("Escape");
+  assert.equal(await menus.count(), 1);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("g");
+  await page.keyboard.press("Enter");
+  assert.equal(await menus.count(), 0);
+  assert.ok(await trigger.evaluate(el => el === document.activeElement));
+  assert.equal(await page.locator(".component-sample output").innerText(), "Green");
+  await trigger.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Label" }).hover();
+  await menus.nth(1).waitFor();
+  const owner = await page.getByRole("menuitem", { name: "Label" }).boundingBox();
+  const submenu = await menus.nth(1).boundingBox();
+  assert.ok(submenu.y <= owner.y && submenu.y + submenu.height >= owner.y + owner.height);
+  const desktop = await page.locator("[data-dg-desktop]").boundingBox();
+  for (const menu of await menus.all()) {
+    const r = await menu.boundingBox();
+    assert.ok(r.x >= desktop.x && r.x + r.width <= desktop.x + desktop.width);
+    assert.ok(r.y >= desktop.y && r.y + r.height <= desktop.y + desktop.height);
+  }
+  await page.getByRole("menuitemcheckbox", { name: "Blue" }).click();
+  assert.equal(await page.locator(".component-sample output").innerText(), "Blue");
+  await trigger.click();
+  await page.locator(".component-stage").click({ position: { x: 20, y: 90 } });
+  assert.equal(await menus.count(), 0);
+});
+
+test("a sheet owns focus, cancels a picker first and keeps unapplied edits local", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Sheet", exact: true }).click();
+  const trigger = page.getByRole("button", { name: "Edit label…" });
+  await trigger.click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("combobox").press("ArrowDown");
+  await page.keyboard.press("Escape");
+  assert.ok(await sheet.isVisible());
+  await sheet.getByRole("combobox").press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  assert.ok(await trigger.evaluate(el => el === document.activeElement));
+  await trigger.click();
+  assert.match(await sheet.getByRole("combobox").innerText(), /Blue/);
+  await sheet.getByRole("combobox").press("End");
+  await page.keyboard.press("Enter");
+  await sheet.getByRole("button", { name: "Apply" }).click();
+  assert.equal(await page.locator(".component-sample output").innerText(), "Green");
+  await page.getByRole("option", { name: "Alert", exact: true }).click();
+  await page.getByRole("button", { name: "Remove label…" }).click();
+  const alert = page.getByRole("alertdialog");
+  assert.ok(await alert.getByRole("button", { name: "Cancel" }).evaluate(el => el === document.activeElement));
+  await page.keyboard.press("Enter");
+  assert.equal(await alert.count(), 0);
+  assert.equal(await page.locator(".component-sample output").innerText(), "");
+});
+
+test("interactive popover returns focus after its nested picker handles Escape", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Interactive popover" }).click();
+  const launch = page.getByRole("button", { name: "Label options" });
+  await launch.click();
+  const bubble = page.getByRole("dialog", { name: "Label options" });
+  await bubble.getByRole("checkbox").uncheck();
+  await bubble.getByRole("combobox").press("ArrowDown");
+  await bubble.getByRole("listbox").waitFor();
+  await page.keyboard.down("Escape");
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  assert.equal(await bubble.getByRole("listbox").count(), 0);
+  assert.equal(await bubble.count(), 1);
+  await page.keyboard.press("Escape");
+  assert.equal(await bubble.count(), 0);
+  assert.ok(await launch.evaluate(el => document.activeElement === el));
+  assert.equal(await page.locator(".component-sample output").innerText(), "Hidden");
+});
+
+test("a fallback action menu belongs to its parent popover", async t => {
+  const { page, url } = await preview(t);
+  await page.addInitScript(() => { delete HTMLElement.prototype.showPopover; });
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Interactive popover" }).click();
+  await page.getByRole("button", { name: "Label options" }).click();
+  const bubble = page.getByRole("dialog", { name: "Label options" });
+  const launch = bubble.getByRole("button", { name: "Preset" });
+  await launch.press("Shift+F10");
+  await bubble.getByRole("menuitem", { name: "Forest" }).click();
+  assert.equal(await bubble.getByRole("combobox").inputValue(), "green");
+  assert.ok(await launch.evaluate(el => document.activeElement === el));
+  await page.keyboard.press("Escape");
+  assert.equal(await bubble.count(), 0);
+});
+
+test("text and segmented examples preserve native editing and single-choice keys", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Text field", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Document name" });
+  await input.fill("Milchstraße · 銀河");
+  await input.press("End");
+  await input.press("Backspace");
+  assert.equal(await page.locator(".component-sample output").innerText(), "Milchstraße · 銀");
+  await page.getByRole("option", { name: "Segmented control" }).click();
+  const group = page.getByRole("radiogroup", { name: "Color" });
+  const radio = name => group.getByRole("radio", { name });
+  assert.ok(await radio("Red").isDisabled());
+  await radio("Blue").press("ArrowRight");
+  assert.ok(await radio("Green").isChecked());
+  await radio("Green").press("ArrowLeft");
+  assert.ok(await radio("Blue").isChecked());
+  await radio("Green").click();
+  assert.ok(await radio("Green").isChecked());
+});
+
+test("the tab strip previews a drag, switches once on release and skips disabled tabs", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Tab strip" }).click();
+  const tabs = page.getByRole("tablist", { name: "Files" });
+  const tab = name => tabs.getByRole("tab", { name });
+  const from = await tab("All").boundingBox(), to = await tab("Archive").boundingBox();
+  await page.mouse.move(from.x + 20, from.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 18, to.y + 15, { steps: 10 });
+  assert.equal(await tab("All").getAttribute("aria-selected"), "true");
+  assert.equal(await tab("Archive").getAttribute("data-highlighted"), "true");
+  await page.mouse.up();
+  await page.getByText("12 archived documents").waitFor();
+  await tab("Archive").press("ArrowLeft");
+  assert.equal(await tab("Starred").getAttribute("aria-selected"), "true");
+  await tab("All").click();
+  await page.getByText("28 documents").waitFor();
+  await page.mouse.move(from.x + 20, from.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 18, to.y + 15, { steps: 8 });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  assert.equal(await tab("All").getAttribute("data-highlighted"), "true");
+  assert.equal(await tab("Archive").getAttribute("aria-selected"), "false");
+  const star = await tab("Starred").boundingBox(), disabled = await tab("Shared").boundingBox();
+  await page.mouse.move(star.x + 15, star.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(disabled.x + 20, disabled.y + 15, { steps: 6 });
+  await page.mouse.up();
+  assert.equal(await tab("All").getAttribute("aria-selected"), "true");
+  assert.ok(await tab("All").evaluate(node => node === document.activeElement));
+});
+
+test("grouped rows, selection, disclosure, progress and detail panes work without application data", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  const sample = page.locator(".component-sample");
+  const show = name => page.getByRole("option", { name, exact: true }).click();
+  await show("Source list");
+  const tree = sample.getByRole("tree");
+  const row = name => tree.getByRole("treeitem", { name });
+  await row("Design brief").press("ArrowDown");
+  assert.equal(await row("Index").getAttribute("aria-selected"), "true");
+  await row("Index").press("ArrowLeft");
+  assert.ok(await row("Recent").evaluate(el => el === document.activeElement));
+  await row("Recent").press("ArrowLeft");
+  assert.equal(await row("Design brief").count(), 0);
+  await row("Archive").press("ArrowRight");
+  assert.equal(await row("Memo").getAttribute("aria-selected"), "true");
+  await row("Recent").press("ArrowRight");
+  await row("Index").press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Preview" }).click();
+  await sample.getByText("Preview · Index").waitFor();
+  await show("Progress");
+  await sample.getByRole("spinbutton").press("End");
+  assert.deepEqual(await sample.getByRole("progressbar").evaluateAll(nodes =>
+    nodes.map(el => el.getAttribute("aria-valuenow"))), ["100", "100"]);
+  await show("Detail pane");
+  await sample.getByRole("option", { name: "Index" }).click();
+  await sample.getByText(/1\. Introduction/).waitFor();
+});
+
+test("the window stack cycles, raises by pointer and restores a minimized document", async t => {
+  const { page, url } = await preview(t);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Window stack" }).click();
+  const sample = page.locator(".stack-sample");
+  const button = name => sample.getByRole("button", { name, exact: true });
+  const front = () => sample.locator('button[aria-pressed="true"]').innerText();
+  await button("Notes").press("Enter");
+  await button("Outline").click();
+  assert.equal(await front(), "Outline");
+  await button("Cycle").press("Space");
+  assert.equal(await front(), "Notes");
+  await button("Activate Agenda").click({ position: { x: 12, y: 12 } });
+  assert.equal(await front(), "Agenda");
+  await button("Minimize").click();
+  assert.equal(await front(), "Notes");
+  await button("Close").click();
+  assert.equal(await front(), "Outline");
+  assert.ok(await button("Cycle").isDisabled());
+  await button("Close").click();
+  assert.equal(await sample.locator("output").innerText(), "All windows hidden");
+  await button("Agenda ↑").click();
+  assert.equal(await front(), "Agenda");
 });

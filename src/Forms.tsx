@@ -6,13 +6,14 @@ import { useFormPopup, usePopoverSupport } from "./formPopup.js";
 
 export { Picker } from "./Picker.js";
 
-export function FormGroup({ heading, footer, children }: {
+export function FormGroup({ heading, accessory, footer, children }: {
   heading?: string;
+  accessory?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }) {
   return <div className="dg-form-group" role="group" aria-label={heading}>
-    {heading && <div className="dg-form-heading">{heading}</div>}
+    {heading && <div className="dg-form-heading">{heading}{accessory}</div>}
     <div className="dg-form-card">{children}</div>
     {footer && <div className="dg-form-footer">{footer}</div>}
   </div>;
@@ -200,5 +201,27 @@ export function Stepper({ label, min, max, value, disabled, onChange, increaseLa
         <svg viewBox="0 0 10 6" aria-hidden="true"><path d={delta > 0 ? "M1 5 5 1l4 4" : "M1 1l4 4 4-4"} /></svg>
       </button>)}
     </div>
+  </div>;
+}
+
+/** A single-line input with the browser's native text selection and editing. */
+export function TextField({ label, className, ...props }: Omit<ComponentPropsWithoutRef<"input">,
+  "type" | "children"> & { label: string; type?: "text" | "search" | "password" | "url" | "email" | "tel" }) {
+  return <input aria-label={label} className={className ? `dg-text-field ${className}` : "dg-text-field"} {...props} />;
+}
+
+/** Native radios provide a single Tab stop and platform arrow-key behavior. */
+export function SegmentedControl<T extends string>({ label, value, options, disabled, onChange }: Field & {
+  value: T;
+  options: readonly { value: T; label: string; disabled?: boolean }[];
+  onChange: (value: T) => void;
+}) {
+  const name = useId();
+  return <div className="dg-segments" role="radiogroup" aria-label={label}>
+    {options.map(option => <label key={option.value}>
+      <input type="radio" name={name} checked={option.value === value} value={option.value}
+        disabled={disabled || option.disabled} onChange={() => onChange(option.value)} />
+      <span>{option.label}</span>
+    </label>)}
   </div>;
 }

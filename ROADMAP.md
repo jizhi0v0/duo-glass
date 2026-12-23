@@ -4,19 +4,27 @@ Build a complete web recreation of DuoUpdater and an open-source collection
 of macOS-style components that other applications can use independently.
 Each milestone advances both projects.
 
-**Next up · P6** — Menus, help and confirmation flows.
+**P10 · Local 0.3.0 build** · [Installation and upgrades](docs/consumer.md) ·
+[Component guide](docs/components.md) · [Desktop session](docs/updater.md#p9--desktop-session)
 
-## P3–P5 · Settings
+The library archive and matching site are prepared together. Publication
+and live verification remain separate steps.
 
-Open the gear in the menu bar demo on the [DuoUpdater home page](https://duoupdater.app/).
-The [Playground](https://duoupdater.app/duoglass#components) demonstrates
+## P3–P9 · Settings and desktop windows
+
+Open the gear in the menu bar demo in the matching [site checkout](https://github.com/jizhi0v0/duo-updater-site).
+The [local Playground](README.md#playground) demonstrates
 individual controls with neutral examples. The site owns the application.
 
 | Stage | Home page | [DuoGlass APIs](docs/components.md) |
 | --- | --- | --- |
 | P3 | Move, resize, tile, minimize, close and reopen a settings window. | Window controls, controlled surface and layout |
 | P4 | Browse 13 pages in three groups, search and reveal a result. | Sidebar list, search field, toolbar buttons and sidebar toggle |
-| P5 | Edit all 14 controls on General. Other pages show previews. | Form groups, rows, checkboxes, glass pickers, help tooltips and stepper |
+| P5 | Edit all 14 controls on General. | Form groups, rows, checkboxes, glass pickers, help tooltips and stepper |
+| P6 | Edit a suggestion board and decide where to keep backups. | Menus, popovers, sheets and alerts |
+| P7 | Edit preferences across all 13 pages and search for individual controls. | Native text fields and segmented controls |
+| P8 | Search the app list, read notes and simulate updates and restores. | Tab strip, source list, progress bar and ring, detail pane |
+| P9 | Open auxiliary windows, cycle focus, inspect shared history, quit and relaunch. | Window ordering, activation, dismissal and restoration |
 
 See the [measurements and checks](docs/updater.md). The site consumes a
 packed build from source. The npm release remains separate.

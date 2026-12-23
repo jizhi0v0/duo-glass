@@ -1,0 +1,181 @@
+@import "./overlays.css";
+
+:where(.dg-tabs, .dg-sources, .dg-detail, .dg-progress) {
+  --dg-accent: light-dark(#007aff, #0a84ff);
+  --dg-hairline: light-dark(#00000018, #ffffff1a);
+  font: 13px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: light-dark(#1d1d1f, #f1f1f1);
+}
+.dg-tabs {
+  box-sizing: border-box;
+  display: flex;
+  gap: 4px;
+  flex: none;
+  padding: 3px;
+  background: light-dark(#0000000c, #ffffff0d);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 .5px var(--dg-hairline);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dg-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 2px;
+  color: light-dark(#0009, #fffa);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font: 600 10px/12px -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.dg-tabs button:enabled:hover, .dg-source-heading:hover { background: light-dark(#00000008, #ffffff09); }
+.dg-tabs button[data-highlighted] {
+  color: var(--dg-accent);
+  background: color-mix(in srgb, var(--dg-accent) 16%, transparent);
+}
+.dg-tabs button:disabled, .dg-source-row:disabled { opacity: .42; }
+.dg-tabs button > :first-child { display: flex; align-items: center; gap: 4px; justify-content: center; height: 15px; }
+.dg-tabs small { text-align: start; font: inherit; font-variant-numeric: tabular-nums; }
+.dg-tab-label { display: flex; justify-content: center; margin-top: 2px; overflow: clip; }
+.dg-tab-label > span { flex: none; max-width: 125%; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .dg-tabs button { transition: background-color .17s ease-out, color .17s ease-out; }
+}
+.dg-sources {
+  --dg-selection: light-dark(#00000014, #ffffff1c);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  min-height: 0;
+  padding: 0 10px 10px;
+}
+.dg-sources [role=treeitem] { outline: none; }
+.dg-sources [data-section] + [data-section] { margin-top: 10px; }
+.dg-source-heading, .dg-source-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 8px;
+  border-radius: 7px;
+}
+.dg-source-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  min-height: 24px;
+  gap: 4px;
+  padding: 3px 7px 3px 3px;
+  background-color: var(--dg-section, light-dark(#f7f7f7e8, #292829ed));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: light-dark(#0008, #fff9);
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dg-source-heading > :is(svg, small) { flex: none; }
+.dg-source-heading > span:first-of-type { flex: 1; }
+.dg-source-heading:hover { background: var(--dg-panel, light-dark(#eee, #333)); }
+[aria-expanded=true] > .dg-source-heading svg:first-child { transform: rotate(90deg); }
+.dg-source-row {
+  width: 100%;
+  min-height: 40px;
+  padding: 5px 8px;
+  border: 0;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  background: none;
+}
+.dg-source-label, .dg-source-label > span > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dg-source-label > span { display: flex; align-items: center; gap: 6px; }
+.dg-source-label > span > :not(:first-child), .dg-source-icon { flex: none; }
+.dg-source-icon { display: grid; place-items: center; width: 22px; }
+.dg-source-label > small {
+  display: block;
+  margin-top: 1px;
+  font: 500 10px/13px -apple-system, BlinkMacSystemFont, sans-serif;
+  color: light-dark(#0009, #fffa);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-source-row:enabled:hover { background: light-dark(#00000008, #ffffff0a); }
+.dg-source-row:is([aria-selected=true], [data-menu-open]) { background: var(--dg-selection); }
+.dg-sources:focus-within .dg-source-row[aria-selected=true] { background: var(--dg-accent); color: white; }
+.dg-frame[data-inactive] .dg-source-row[aria-selected=true] { background: var(--dg-selection); color: inherit; }
+.dg-sources:focus-within .dg-source-row[aria-selected=true] small { color: inherit; }
+.dg-sources :is(.dg-source-row:focus-visible, [data-section]:focus-visible > .dg-source-heading) {
+  outline: 2px solid color-mix(in srgb, var(--dg-accent) 60%, transparent);
+  outline-offset: -2px;
+}
+
+.dg-progress {
+  display: inline-flex;
+  flex: none;
+  width: 80px;
+  height: 4px;
+  vertical-align: middle;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--dg-hairline);
+}
+.dg-progress > span { border-radius: inherit; background: var(--dg-accent); }
+.dg-progress[data-ring] { width: 15px; height: 15px; border-radius: 50%; background: none; }
+.dg-progress circle { fill: none; stroke: var(--dg-hairline); stroke-width: 2; }
+.dg-progress circle + circle { stroke: var(--dg-accent); transform: rotate(-90deg); transform-origin: center; }
+
+.dg-detail {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.dg-detail-heading, .dg-detail-toolbar { flex: none; border-bottom: 1px solid var(--dg-hairline); }
+.dg-detail-heading { padding: 15px 16px; }
+.dg-detail-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+}
+.dg-detail-split { display: flex; flex: 1 0 94px; min-height: 0; }
+.dg-detail-content, .dg-detail-navigation { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.dg-detail-navigation {
+  flex: 0 0 min(138px, 34%);
+  min-width: 0;
+  border-inline-end: 1px solid var(--dg-hairline);
+}
+.dg-detail-content {
+  flex: 1;
+  padding: 16px;
+  min-width: 0;
+  outline-offset: -2px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .dg-source-heading {
+    background: light-dark(#f6f6f6, #292929);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .dg-tabs button[data-highlighted], .dg-source-row[aria-selected=true] { border: 1px solid Highlight; }
+  .dg-progress { outline: 1px solid CanvasText; }
+  .dg-progress > span { background: Highlight; forced-color-adjust: none; }
+  .dg-progress circle + circle { stroke: Highlight; }
+}

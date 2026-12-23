@@ -4,3 +4,9 @@ playground/out/
 *.tgz
 *.tsbuildinfo
 .DS_Store
+examples/*/package-lock.json
+examples/panel/style.css
+examples/reading-list/client.css
+examples/reading-list/client.js
+examples/reading-list/index.html
+/duoglass.css

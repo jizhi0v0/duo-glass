@@ -185,7 +185,7 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
   -webkit-backdrop-filter: var(--dg-glass-filter);
   backdrop-filter: var(--dg-glass-filter);
 }
-.dg-form-popup > span {
+.dg-form-popup > :first-child {
   position: relative;
   display: block;
   box-sizing: border-box;
@@ -213,7 +213,7 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
   border-radius: inherit;
   box-shadow: 0 0 0 .5px light-dark(#0003, #0008), inset 0 1px 1px -.5px #fff6, inset 0 -1px 1px -.5px #fff5;
 }
-.dg-picker-items [role=option] {
+.dg-picker-items > :is([role=option], [role^=menuitem]) {
   display: flex;
   position: relative;
   align-items: center;
@@ -248,7 +248,7 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
   line-height: 18px;
   box-shadow: 0 1px 4px #0003, 0 8px 22px #0004;
 }
-.dg-tooltip > span { padding: 14px; border-radius: inherit; }
+.dg-tooltip > :first-child { padding: 14px; border-radius: inherit; }
 .dg-tooltip::before { mask: var(--dg-shape) center / 100% 100% no-repeat; }
 .dg-tooltip > svg {
   position: absolute;
@@ -316,4 +316,60 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
   .dg-picker [role=combobox], .dg-picker-menu { border: 1px solid ButtonText; }
   .dg-picker-items [data-active] { forced-color-adjust: none; color: HighlightText; background: Highlight; }
   .dg-tooltip > svg { stroke: CanvasText; }
+}
+
+.dg-text-field, .dg-segments {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 24px;
+  box-sizing: border-box;
+  color: inherit;
+  font: 13px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  border-radius: 6px;
+}
+.dg-text-field {
+  appearance: none;
+  background: light-dark(white, #191717);
+  border: .5px solid light-dark(#0003, #fff2);
+  padding: 3px 6px;
+}
+.dg-text-field:focus { outline: 3px solid #409fff99; outline-offset: 0; }
+.dg-text-field:disabled, .dg-segments input:disabled + span { opacity: .5; }
+.dg-segments {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 2px;
+  background: light-dark(#0001, #fff2);
+}
+.dg-segments label { position: relative; display: flex; }
+.dg-segments input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.dg-segments span {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 2px 9px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  flex: 1;
+  line-height: 16px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dg-segments input:checked + span {
+  background: light-dark(white, #777);
+  box-shadow: 0 1px 3px #0002;
+}
+.dg-segments input:enabled:active + span { background: light-dark(#0002, #fff3); }
+.dg-segments input:focus-visible + span { outline: 2px solid #539ffd; outline-offset: 1px; }
+@media (forced-colors: active) {
+  .dg-segments input:checked + span { outline: 1px solid Highlight; font-weight: bold; }
+  .dg-segments input:focus-visible + span { outline: 2px solid CanvasText; }
 }

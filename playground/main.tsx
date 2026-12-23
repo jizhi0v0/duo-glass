@@ -1,23 +1,18 @@
-import { AppWindow, ArrowLeft, ArrowUpRight, Check, CodeXml, Copy, ListFilter, MessageSquare, Moon, RotateCcw, Search, Sun, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, CodeXml, Copy, Moon, RotateCcw, Sun, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { DEFAULT_OFFSET } from "@duoupdater/glass/refraction";
 import { Preview, variables, wallpapers, type Material, type Settings, type Values } from "./Preview";
 import { WindowPreview } from "./WindowPreview";
+import { ComponentPicker } from "./ComponentPicker";
+import { PreviewIcon } from "./PreviewIcon";
 import { useWindowScene } from "./useWindowScene";
 import "@duoupdater/glass/base.css";
 import "./playground.css";
 
 const root = document.getElementById("root")!;
 const { home, homeLabel, github } = root.dataset;
-
-const surfaces = [
-  ["window", "Panel", AppWindow],
-  ["field", "Search", Search],
-  ["menu", "Menu", ListFilter],
-  ["callout", "Callout", MessageSquare],
-] as const;
 
 type Mode = "light" | "dark";
 
@@ -106,11 +101,21 @@ ${properties}
   );
 }
 
-const scenes = [
-  ["window", "#popover", "Popover"],
+const surfaces = [
+  ["window", "Panel"],
+  ["field", "Search"],
+  ["menu", "Menu"],
+  ["callout", "Callout"],
+] as const;
+
+const windowScenes = [
   ["frame", "#window", "Window"],
   ["stack", "#stack", "Stack", "Two overlapping windows"],
   ["settings", "#settings", "Settings", "System Settings"],
+] as const;
+const scenes = [
+  ["window", "#popover", "Popover"],
+  ...windowScenes,
   ["components", "#components", "Components", "Component examples"],
 ] as const;
 
@@ -120,6 +125,8 @@ function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
   const [mode, setMode] = useState<Mode>(() => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   const [selection, setSelection] = useState<Material | "stack" | "settings" | "components">(scene);
   const [preview, , previewName] = scenes.find(([id]) => id === selection) ?? scenes[0];
+  const windowScene = windowScenes.find(([id]) => id === preview);
+  const [lastWindow, setLastWindow] = useState<typeof windowScenes[number]>(windowScenes[0]);
   const stacked = selection === "stack";
   const systemSettings = selection === "settings";
   const application = selection === "components";
@@ -144,6 +151,10 @@ function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
+
+  useEffect(() => {
+    if (windowScene) setLastWindow(windowScene);
+  }, [windowScene]);
 
   useEffect(() => {
     if (!frame || !pointerFocus) return;
@@ -294,13 +305,29 @@ function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
               <button aria-label="Dark" title="Dark" aria-pressed={mode === "dark"} onClick={() => setMode("dark")}><Moon /></button>
             </div>
           </div>
-          <div className="segments scenes" role="group" aria-label="Preview">
-            {scenes.map(([id, hash, label, title]) => (
-              <button key={id} aria-pressed={preview === id} title={title}
-                onClick={() => { if (preview !== id) location.hash = hash; }}>{label}</button>
-            ))}
+          <div className="scenes" role="group" aria-label="Preview">
+            <button aria-pressed={!frame} onClick={() => { if (frame) location.hash = "#popover"; }}>Popover</button>
+            <button aria-pressed={!!windowScene} onClick={() => { if (!windowScene) location.hash = lastWindow[1]; }}>Windows</button>
+            <button aria-pressed={application} onClick={() => { if (!application) location.hash = "#components"; }}>Components</button>
           </div>
-          {frame ? (
+          {application ? <ComponentPicker item={front} /> : windowScene ? (
+            <div className="previews" role="group" aria-label="Window scenes">
+              {windowScenes.map(([id, hash, label, title]) => (
+                <button key={id} aria-pressed={preview === id} title={title} onClick={() => { location.hash = hash; }}>
+                  <PreviewIcon id={id} />{label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="previews" role="group" aria-label="Material">
+              {surfaces.map(([key, label]) => (
+                <button key={key} aria-pressed={key === material} onClick={() => setSelection(key)}>
+                  <PreviewIcon id={key} />{label}
+                </button>
+              ))}
+            </div>
+          )}
+          {frame && (
             <>
               <div className="backdrops" role="group" aria-label="Wallpaper">
                 {wallpapers.map((item) => (
@@ -343,14 +370,6 @@ function Playground({ darkSheet }: { darkSheet: CSSStyleSheet }) {
                 </>
               )}
             </>
-          ) : (
-            <div className="surfaces" role="group" aria-label="Material">
-              {surfaces.map(([key, label, Icon]) => (
-                <button key={key} aria-pressed={key === material} onClick={() => setSelection(key)}>
-                  <Icon />{label}
-                </button>
-              ))}
-            </div>
           )}
           <p className="opaque-note">Your display settings use opaque surfaces. You can still export the glass settings.</p>
           {!empty && !(frame && front.fullscreen) && values.radius !== undefined && (

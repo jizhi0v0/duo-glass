@@ -1,0 +1,22 @@
+@import "@duoupdater/glass/material.css";
+
+:root { color-scheme: light dark; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 68% 30%, #fff5d3 0 3%, transparent 3.2%),
+    linear-gradient(160deg, transparent 56%, #1e324b 56.3%),
+    linear-gradient(26deg, #415376 39%, transparent 39.2%),
+    linear-gradient(#434979, #f6bc99 62%);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+main { position: relative; width: min(330px, 85vw); }
+.dg-content { padding: 24px; }
+small { letter-spacing: .12em; font-size: 10px; font-weight: 650; }
+h1 { margin: 8px 0; font: 32px Georgia, serif; }
+p { margin: 8px 0 0; }
+details { margin-top: 20px; border-top: 1px solid light-dark(#0002, #fff3); padding-top: 12px; }
+summary { cursor: pointer; font-weight: 550; }

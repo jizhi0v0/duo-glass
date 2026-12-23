@@ -1,7 +1,7 @@
 {
   "name": "@duoupdater/glass",
-  "version": "0.3.0-rc.1",
-  "description": "Glass materials for HTML popovers and desktop windows, with optional React components",
+  "version": "0.3.0",
+  "description": "Glass styles for HTML and React components for windows, navigation, forms, overlays and collections",
   "license": "MIT",
   "homepage": "https://duoupdater.app/duoglass",
   "repository": {
@@ -58,6 +58,16 @@
     "./desktop.css": {
       "types": "./styles/css.d.ts",
       "default": "./styles/desktop.css"
+    },
+    "./overlays": "./dist/Overlays.js",
+    "./overlays.css": {
+      "types": "./styles/css.d.ts",
+      "default": "./styles/overlays.css"
+    },
+    "./collections": "./dist/Collections.js",
+    "./collections.css": {
+      "types": "./styles/css.d.ts",
+      "default": "./styles/collections.css"
     }
   },
   "sideEffects": [
@@ -66,7 +76,11 @@
   "scripts": {
     "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc",
+    "build:css": "esbuild scripts/standalone.css --bundle --minify --outfile=duoglass.css",
     "prepack": "npm run build",
+    "test": "npm run test:unit && npm run build:css && npm run test:browser && npm run test:consumer",
+    "test:unit": "node --test playground/*.test.mjs",
+    "test:consumer": "node tests/consumer.mjs",
     "test:browser": "npm run playground:build && node --test playground/browser/*.test.mjs",
     "playground": "npm run playground:build -- --servedir=playground/out --serve=127.0.0.1:4173",
     "playground:build": "npm run build && tsc -p playground && esbuild playground/index.html playground/main.tsx playground/dark.css --outdir=playground/out --bundle --minify --loader:.html=copy --loader:.svg=dataurl"

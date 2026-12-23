@@ -8,12 +8,16 @@ const point = (x: number, y: number) => px(x) + " " + px(y);
 // row then follows the same two curves down to the thumbnail.
 export function fold(from: Bounds, to: Bounds, sidebar: number, radius: number, progress: number) {
   const travel = to.y - from.y;
-  const top = travel * ease((progress - .24) / .76);
-  const bend = ease(progress / .53);
+  // A host may place a thumbnail beside the title or above it. There is
+  // no downward path to bend along in that case. Shrink the frame as one.
+  const direct = travel <= 0;
+  const bend = ease(direct ? progress : progress / .53);
+  const top = travel * (direct ? bend : ease((progress - .24) / .76));
   const bottom = travel + to.height;
-  const height = Math.min(from.height, bottom - top + Math.max(0, from.height - bottom) * (1 - bend));
+  const height = direct ? from.height + (to.height - from.height) * bend
+    : Math.min(from.height, bottom - top + Math.max(0, from.height - bottom) * (1 - bend));
   function row(y: number) {
-    const mix = bend * ease((top + y) / travel);
+    const mix = direct ? bend : bend * ease((top + y) / travel);
     const left = (to.x - from.x) * mix;
     const width = from.width + (to.width - from.width) * mix;
     return { left, width, right: left + width, scale: width / from.width };

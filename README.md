@@ -1,8 +1,11 @@
 # DuoGlass
 
 DuoGlass brings translucent popovers, search fields, menus and callouts to
-HTML. Optional React components add highlights, wallpaper refraction and a
-[desktop window](#desktop-window) with a translucent sidebar.
+HTML. Optional React components add highlights, wallpaper refraction,
+[desktop windows](#desktop-window), navigation, forms, overlays and lists.
+
+**0.3.0 source build** · [Component guide](docs/components.md) ·
+[Examples and upgrades](docs/consumer.md) · [Changes](CHANGELOG.md)
 
 **[Open the Playground](https://duoupdater.app/duoglass)** ·
 [Roadmap](ROADMAP.md) ·
@@ -17,9 +20,10 @@ HTML. Optional React components add highlights, wallpaper refraction and a
 
 ### Plain HTML
 
-Download [duoglass.css](https://github.com/jizhi0v0/duo-glass/releases/download/v0.2.0/duoglass.css)
-and save it beside your HTML file. It contains the popover and desktop
-window styles and follows the system appearance. This example works offline.
+For the 0.3.0 source build, run `npm ci` and `npm run build:css` in the
+library root. Save the resulting `duoglass.css` beside your HTML file.
+The [published 0.2.0 stylesheet](https://github.com/jizhi0v0/duo-glass/releases/download/v0.2.0/duoglass.css)
+also supports this offline example.
 
 ```html
 <link rel="stylesheet" href="./duoglass.css">
@@ -32,9 +36,17 @@ window styles and follows the system appearance. This example works offline.
 
 ### Bundlers and React
 
+For 0.3.0, [build the archive](#build-from-source) or use the supplied
+`duoupdater-glass-0.3.0.tgz`. Copy it to your application's `vendor/`
+directory and run the following command from the application root.
+
 ```sh
-npm install @duoupdater/glass
+npm install ./vendor/duoupdater-glass-0.3.0.tgz
 ```
+
+To install the latest published version from the registry, use
+`npm install @duoupdater/glass`. The 0.2.0 release covers the original
+window and material APIs. The new controls require 0.3.0.
 
 Import the stylesheet once in your app's entry point.
 
@@ -42,9 +54,9 @@ Import the stylesheet once in your app's entry point.
 import "@duoupdater/glass/material.css";
 ```
 
-The CSS and callout helper have no runtime dependencies. The optional
-components use React 18 or newer. For the forms entry point, install
-the matching React DOM version as well. The wallpaper effect also
+The CSS and callout helper have no runtime dependencies. The interactive
+examples use React 18 or newer and a matching version of React DOM.
+Forms, overlays and collections use React DOM for portals. The wallpaper effect also
 requires Canvas 2D and `ResizeObserver`.
 
 ### Customize the glass
@@ -76,19 +88,21 @@ with your manifest and lockfile for reproducible installs.
 The package contains CSS, ES modules, TypeScript declarations and the
 license. The editor and its artwork stay in the source repository.
 
-The source build at `0.3.0-rc.1` adds [window controls, navigation and
-forms](docs/components.md). Use the packed checkout for those APIs.
-The v0.2.0 release links above still point to the published version.
+Use the packed 0.3.0 checkout for the [new components](docs/components.md).
+Run `npm run build:css` for a standalone `duoglass.css` that includes all
+component styles. The v0.2.0 archive links above are versioned separately.
+Follow the [consumer walkthrough](docs/consumer.md) to build a CSS-only
+panel or a React reading list outside this repository.
 
 ## Playground
 
 After `npm ci`, run `npm run playground` from this repository and visit
-[127.0.0.1:4173](http://127.0.0.1:4173/). Select a surface in the inspector
+[127.0.0.1:4173](http://127.0.0.1:4173/). Under **Popover**, select a surface
 or use the search field, sort button and info button in the preview. Pick
 Grid to inspect the edges. For a single-pass panel, switch off Highlights
 and set Refraction to zero.
 
-Choose **Window** or open [the window preview](http://127.0.0.1:4173/#window).
+Under **Windows**, choose **Window** or open [the window preview](http://127.0.0.1:4173/#window).
 Drag the title bar to move the empty Finder-style shell or drag an edge or
 corner to resize it. Drag the divider to adjust the sidebar. Pull it far
 enough left to collapse it, then switch **Sidebar** on to restore its width.
@@ -118,16 +132,21 @@ the window at full height clears the previous size. Drag an edge to
 resize it again. The search field accepts and clears text. The shell has
 no settings data or results. Narrow screens get a smaller frame and sidebar.
 
-Choose [Components](https://duoupdater.app/duoglass#components) for individual
-controls. Filter by name, Tab into the list and use the arrow keys to change
-examples. Try the glass color picker, a help tooltip, a grouped form
-or the press-and-hold stepper.
+Choose [Components](http://127.0.0.1:4173/#components) for individual
+controls. Click the current example in the inspector to search by name or
+group, then press Enter to open the highlighted result. Use the previous
+and next buttons to step through the catalog, even with the sidebar hidden.
+In the window sidebar, filter the list, Tab into it and use the arrow keys
+to change examples. Try the glass color picker, a help tooltip, a grouped form
+or the press-and-hold stepper. In Window stack, open three documents and
+cycle, minimize and restore them.
 Hover over the green light on the frame for tiling options. Double-click its
 title bar to fill the canvas or restore the previous position.
 
-To see how the controls work together, open the gear in the menu bar demo
-on the [DuoUpdater home page](https://duoupdater.app/). See the
-[settings reference](docs/updater.md) for the measured behavior and limits.
+To see how the controls work together, build the matching
+[DuoUpdater site](https://github.com/jizhi0v0/duo-updater-site#duoglass)
+and open the gear in its menu bar demo. See the
+[application reference](docs/updater.md) for measured behavior and limits.
 
 Window, Stack, Settings and Components keep separate layouts. Each frame remembers its position,
 size, sidebar and material edits when switching previews. Reset restores the
@@ -140,9 +159,9 @@ The preview uses the package's own exports. After editing `src/`, run
 `npm run build` and refresh the page. Use `npm run playground:build` for
 a static preview in `playground/out/`.
 
-Run `node --test playground/*.test.mjs` with a Node version that can import
-TypeScript. For browser tests, run `npx playwright install webkit` once,
-then `npm run test:browser`.
+Run `npm run test:unit` with a Node version that can import TypeScript.
+For the [regression suite](docs/consumer.md#verify-a-release-locally),
+run `npx playwright install webkit` once, then `npm test`.
 
 Light and dark material edits are independent. The active and sidebar switches
 carry across appearances. Reset restores the current preview for this appearance.

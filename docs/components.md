@@ -1,12 +1,29 @@
-# Window controls, navigation and forms
+# Windows, navigation, forms and collections
 
-[Playground](https://duoupdater.app/duoglass#components) ·
-[Sample source](../playground/Components.tsx) · [Install from source](../README.md#build-from-source)
+[Local Playground](../README.md#playground) ·
+[Sample source](../playground/Components.tsx) · [Examples and installation](consumer.md)
 
-These entries are in the `0.3.0-rc.1` source build. Pack the checkout
+These entries are in the `0.3.0` source build. Pack the checkout
 before installing it in a consumer. Each group has its own CSS import.
-Use React 18 or newer for the interactive components. Supply text in the
+Use React 18 or newer and matching React DOM for the interactive examples. Supply text in the
 reader's language, including accessible labels for icon buttons.
+
+Import each entry below from `@duoupdater/glass/<entry>`. Load styles
+once in the browser entry point. A server renderer can import the
+components separately.
+
+| Entry | Stylesheet | Use |
+| --- | --- | --- |
+| `window` | `window.css` | Frame, sidebar, toolbar, traffic lights and content |
+| `desktop` | `desktop.css` and `window.css` | Controlled movement, layout and stacking |
+| `navigation` | `navigation.css` | Search, sidebar lists and toolbar actions |
+| `forms` | `forms.css` | Rows, inputs, help and value controls |
+| `overlays` | `overlays.css` | Action menus, popovers, sheets and alerts. Includes forms |
+| `collections` | `collections.css` | Tabs, sources, detail and progress. Includes overlays |
+
+For popovers, see the [material and highlights](../README.md#popover-panel),
+[wallpaper refraction](../README.md#refraction-over-a-known-wallpaper)
+and [callout](../README.md#anchored-callout) entries.
 
 ## Forms
 
@@ -40,10 +57,20 @@ export function GridOptions() {
 ```
 
 - `FormGroup` places its children in a card. `heading` and `footer` are
-  optional. `FormRow` accepts div attributes and an optional `description`.
+  optional. Pass an `accessory` such as `InfoButton` beside the heading.
+  `FormRow` accepts div attributes and an optional `description`.
 - `Checkbox` uses a native checkbox. Its label and optional description
   both toggle the field. The optional `accessory` is outside the label
   so a help button can act independently.
+- `TextField` renders a native single-line input. Supply `label` for its
+  accessible name. It takes normal input props, including `readOnly`,
+  `placeholder`, `defaultValue` and `onChange` with the browser event.
+  Use `class="dg-text-field"` for the same style in HTML.
+- `SegmentedControl` wraps native radios with a shared, instance-specific
+  name. Supply `label`, a string `value`, `options` with distinct values
+  and labels, and `onChange(value)`. Set `disabled` on a particular option
+  or on the group. Arrow keys move between enabled choices. Use short
+  labels for this control and a `Picker` for longer lists.
 - `Picker` takes string values, labels and optional per-option `disabled`
   flags. `trailing` aligns the control to the far edge when space permits.
   An `accessory` sits beside the label. Before hydration and without the
@@ -150,3 +177,135 @@ The [state hook](../playground/useWindowScene.ts) manages multiple examples.
 The surface animates changes and respects reduced motion. The host owns
 the application state, window order, restore buttons and keyboard shortcuts.
 The controls never operate system windows.
+
+### Multiple windows
+
+`useWindowStack` from `@duoupdater/glass/desktop` tracks string IDs in
+front-to-back order. See the [three-document example](../playground/StackSample.tsx).
+
+```tsx
+import { useWindowStack } from "@duoupdater/glass/desktop";
+
+export function Documents() {
+  const stack = useWindowStack<"notes" | "agenda">("notes");
+  return <>
+    <button onClick={() => stack.show("agenda")}>Open agenda</button>
+    <button onClick={() => stack.cycle()} disabled={stack.order.length < 2}>Next</button>
+    <button onClick={() => stack.active && stack.dismiss(stack.active, "minimized")}
+      disabled={!stack.active}>Minimize</button>
+    <output>{stack.front ?? "No open windows"}</output>
+  </>;
+}
+```
+
+- `show(id)` opens, restores or raises a window. `dismiss(id)` closes it.
+  Use `dismiss(id, "minimized")` for a restore button. `states.get(id)`
+  returns `undefined` until first open, then an `"open"`, `"closed"` or
+  `"minimized"` value. `reset()` returns to the optional initial ID.
+- `front` is the first open window or `undefined`. `active` follows
+  `front` until `deactivate()`, which keeps all windows in place while a
+  menu has focus. `cycle()` moves the front window to the back.
+  `cycle(true)` moves the last window to the front.
+- Keep a stable DOM order. Derive each open window's `z-index` from
+  `stack.order.length - stack.order.indexOf(id)`. Restore focus to the
+  exposed window or its launcher. The hook leaves placement, DOM focus
+  and shortcuts to the host.
+
+## Menus, popovers and sheets
+
+Import `@duoupdater/glass/overlays.css` once. It includes the forms
+stylesheet. The components use the browser top layer to escape clipped
+windows. An ancestor marked `data-dg-desktop` bounds placement.
+
+```tsx
+import { useState } from "react";
+import { ActionMenu, Sheet } from "@duoupdater/glass/overlays";
+import "@duoupdater/glass/overlays.css";
+
+export function DocumentActions() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <ActionMenu label="Document" items={[
+      { label: "Properties…", action: () => setOpen(true) },
+    ]}>{props => <button type="button" {...props}>Actions</button>}</ActionMenu>
+    <Sheet open={open} title="Properties" onCancel={() => setOpen(false)}>
+      <p>Draft document</p>
+      <div className="dg-sheet-actions">
+        <button className="dg-button" type="button" onClick={() => setOpen(false)}>Done</button>
+      </div>
+    </Sheet>
+  </>;
+}
+```
+
+- Spread the menu props onto a focusable trigger. Set `contextOnly` on
+  `ActionMenu` to keep its primary click. Right-click or press Shift-F10.
+  Each `MenuItem` has a label and either an action or a list of child items.
+  Use `checked` for a checkmark, `disabled` to skip a choice and
+  `dividerBefore` to start a group. Arrows, Home, End and prefix search
+  highlight items. Right opens a submenu. Left and Escape return one level.
+- `Popover` takes a trigger node, a text label, optional trigger className
+  and width, and interactive children. Tab can enter the content. Escape
+  returns focus to the button. An outside click dismisses it. For short
+  passive explanations use the hover and focus previews of `InfoButton`.
+- `Sheet` and `Alert` take open, title, onCancel and children. Keep them
+  mounted when toggling open to allow the exit transition to reverse.
+  The dialog is modal for the document. Use data-initial-focus on the
+  initial control. The browser restores prior focus after closing.
+  To hand off to a second dialog after focus returns, use onAfterClose.
+  A sheet accepts width and height in CSS pixels. An alert adds a message
+  and stacks its action buttons vertically. Supply the actions and choose
+  when to commit or discard state in the application.
+
+## Collections and detail views
+
+```tsx
+import { useState } from "react";
+import {
+  DetailPane, Progress, SourceList, TabStrip,
+} from "@duoupdater/glass/collections";
+import "@duoupdater/glass/collections.css";
+
+export function ReadingList() {
+  const [tab, setTab] = useState("books");
+  const [book, select] = useState("atlas");
+  const [expanded, show] = useState(true);
+  const items = [
+    { id: "atlas", label: "Atlas", detail: "12 chapters" },
+    { id: "field", label: "Field notes", detail: "6 chapters" },
+  ];
+  return <>
+    <TabStrip label="Library" value={tab} onChange={setTab} items={[
+      { id: "books", label: "Books", count: items.length },
+      { id: "saved", label: "Saved", count: 0 },
+    ]} />
+    {tab === "books" ? <div style={{ display: "flex", height: 300 }}>
+      <SourceList label="Books" selected={book} onSelect={select}
+        sections={[{ id: "recent", label: "Recent", expanded, items }]}
+        onToggle={() => show(!expanded)} />
+      <DetailPane label="Reading" header={items.find(i => i.id === book)?.label}>
+        <Progress label="Read" value={book === "atlas" ? 0.5 : 0.25} />
+      </DetailPane>
+    </div> : <p>Nothing saved yet.</p>}
+  </>;
+}
+```
+
+- `TabStrip` accepts stable string IDs, an optional icon, count, total,
+  disabled state and the ID of a panel in `controls`. The total reserves
+  digit space while filtering. Left and Right skip disabled tabs. Home
+  and End jump to the ends. Drag across tabs to preview a selection,
+  release to commit or press Escape to cancel.
+- `SourceList` uses one keyboard stop. Supply unique item IDs across
+  sections. An unlabeled section is flat. A labeled section can be
+  collapsed by setting `expanded` in response to `onToggle(sectionID)`.
+  `onSelect(id, action)` distinguishes navigation with the arrow keys from
+  activation by click, Space or Enter. Use `empty` for no results. Icons,
+  details and accessories belong inside a button. Supply actions through
+  the row's `menu` instead of nesting controls in the label.
+- `Progress` accepts a fraction from 0 to 1 and an accessible label.
+  Set `ring` for a compact circular indicator. The host owns the timer.
+- `DetailPane` takes a label, header and children. Pass an optional
+  toolbar and navigation column. A height on the containing element lets
+  navigation and content scroll independently while the header stays put.
+  Provide the selection, focus policy and empty detail in the host.

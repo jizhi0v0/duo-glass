@@ -5,10 +5,15 @@ import { Window, WindowControls, type WindowControlAction, type ControlLabels } 
 import { LayoutControls } from "./LayoutControls.js";
 import { useBrowserLayoutEffect, useWindowMotion } from "./useWindowMotion.js";
 import { adjust, edges, type Adjustment, type Bounds, type Grip, type Layout, type Tile } from "./geometry.js";
+export { useWindowStack, type WindowVisibility } from "./useWindowStack.js";
 export { applicationLayout, type Adjustment, type Bounds, type Size, type WindowSize, type Tile, type Layout } from "./geometry.js";
 
 type Grab = { title: string; id: number; grip: Grip; x: number; y: number; start: Layout; splitOffset: number };
 export type WindowDrag = { grab: Grab; draft: Adjustment | null };
+
+// Labels and icons inside a search field must receive the same clicks
+// as the input, including the second press of a double-click.
+const toolbarControls = ".dg-toolbar-group, .dg-search, .dg-arrange, button, input, select, a, textarea, [contenteditable]";
 
 export type LayoutLabels = ControlLabels & Partial<Record<Tile | "layout" | "move" | "arrange" | "fill" | "multiple", string>>;
 export type DesktopAction = WindowControlAction | "focus" | Tile;
@@ -85,7 +90,7 @@ export function WindowSurface({ item, appearance, active, covered = false, setDr
     const target = event.target as Element;
     if (target.closest(".dg-lights")) return;
     act("focus");
-    if (target.closest(".dg-toolbar-group, button, input, select, a, textarea, [contenteditable], .dg-arrange")) return;
+    if (target.closest(toolbarControls)) return;
     const handle = target.closest<HTMLElement>("[data-grip]");
     const grip = handle?.dataset.grip as Grip | undefined;
     if (fullscreen && grip !== "divider") return;
@@ -157,7 +162,7 @@ export function WindowSurface({ item, appearance, active, covered = false, setDr
         // Pointer capture retargets clicks to the frame, including the second click.
         if (!application || grab) return;
         const hit = document.elementFromPoint(event.clientX, event.clientY);
-        if (hit?.closest("button, input, select, a, textarea, [contenteditable], .dg-toolbar-group")) return;
+        if (hit?.closest(toolbarControls)) return;
         if (hit?.closest('.dg-toolbar, [data-grip="move"]')) act("zoom");
       }}
       onKeyDown={keyboard} onBlur={cancel}

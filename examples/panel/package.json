@@ -1,0 +1,10 @@
+{
+  "name": "glass-panel",
+  "private": true,
+  "scripts": {
+    "build": "esbuild panel.css --bundle --outfile=style.css"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

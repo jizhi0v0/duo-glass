@@ -1,0 +1,110 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; }
+main {
+  position: relative;
+  height: 100dvh;
+  min-height: 380px;
+  overflow: clip;
+  background:
+    radial-gradient(ellipse at 20% 0%, #ffe7a8, transparent 50%),
+    radial-gradient(ellipse at 95% 85%, #24647e, transparent 70%),
+    linear-gradient(155deg, #b7d9c7, #517e88);
+}
+@media (prefers-color-scheme: dark) {
+  main { background: radial-gradient(ellipse at 12% 5%, #725461, transparent 70%), #122f40; }
+}
+
+.launcher {
+  position: absolute;
+  padding: 0 12px 0 44px;
+  font: 500 13px system-ui, sans-serif;
+  background: Canvas;
+  color: CanvasText;
+  border: none;
+  border-radius: 24px;
+  box-shadow: 0 6px 24px #0003;
+}
+.launcher .swatch { position: absolute; top: 10px; left: 9px; width: 28px; height: 18px; }
+.dg-main { container-type: inline-size; }
+.dg-main > .dg-toolbar { padding-inline: 16px; justify-content: space-between; }
+.dg-frame[data-sidebar="false"] .dg-toolbar { padding-left: 92px; }
+.dg-toolbar > span { white-space: nowrap; }
+.dg-search { min-width: 0; width: 175px; }
+.library { display: flex; border-top: 1px solid var(--dg-line); }
+.shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+.shelves .dg-tabs { margin: 14px 12px 0; }
+.shelves p { padding-inline: 10px; }
+.swatch { display: block; width: 20px; height: 28px; border-radius: 3px; box-shadow: inset 3px 0 #0002; }
+.shore { --base: #155b66; --tint: #9ce2cb; }
+.trail { --base: #783724; --tint: #ffcd7b; }
+.sky { --base: #302553; --tint: #c8a5ed; }
+.cover, .swatch {
+  background:
+    radial-gradient(circle at 75% 30%, #fffad6 0 7%, transparent 7.5%),
+    linear-gradient(155deg, transparent 56%, var(--base) 56.5%),
+    linear-gradient(35deg, var(--base) 28%, transparent 28.5%),
+    linear-gradient(175deg, var(--tint), var(--base));
+}
+.cover {
+  height: clamp(96px, 28cqw, 174px);
+  border-radius: 10px;
+  display: grid;
+  align-items: end;
+  box-shadow: inset 0 -65px 52px -25px #0004;
+}
+.cover span { color: white; font: 22px/1.15 Georgia, serif; padding: 16px; }
+.dg-detail { flex: 1; }
+.heading, .actions { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.heading strong { font-size: 17px; }
+.dg-detail .dg-progress { display: flex; width: 100%; height: 6px; }
+.excerpt { font: 16px/1.5 Georgia, serif; user-select: text; -webkit-user-select: text; }
+.actions { justify-content: flex-end; }
+
+/* Center the server-rendered window until ResizeObserver supplies the
+   desktop bounds. Keep both panes readable before the client loads. */
+[data-unmeasured] .dg-surface {
+  inset: 0 !important;
+  margin: auto;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+}
+@media (width < 556px) {
+  [data-unmeasured] .dg-frame {
+    /* Use the same available height as the hydrated content area,
+       below the 52px toolbar and its 1px divider. */
+    box-sizing: border-box;
+    padding-top: 53px;
+    flex-direction: column;
+    container-type: inline-size;
+    background: var(--dg-paper);
+  }
+  [data-unmeasured] :is(.dg-main, .dg-sidebar) { display: contents; container-type: normal; }
+  [data-unmeasured] .dg-sidebar::before { display: none; }
+  [data-unmeasured] .dg-toolbar {
+    position: absolute;
+    inset: 0 0 auto;
+    padding-left: 92px;
+    box-shadow: 0 1px var(--dg-line);
+  }
+  [data-unmeasured] .library { border-top: none; }
+}
+@media (width < 540px) {
+  [data-unmeasured] .dg-surface { height: 650px !important; }
+}
+
+@container (width < 540px) {
+  .library { flex-direction: column; }
+  .shelves { min-height: 0; flex: none; height: auto; max-height: 52%; gap: 8px; background: var(--dg-panel); }
+  .shelves .dg-tabs { margin: 8px 10px 0; }
+  .dg-sources { flex: auto; }
+  .dg-search { width: 42%; }
+}
+@container (width < 360px) {
+  .dg-toolbar > span { display: none; }
+  .dg-search { width: 100%; }
+}

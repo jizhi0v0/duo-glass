@@ -77,7 +77,9 @@ export function useWindowMotion(frame: RefObject<HTMLDivElement | null>, item: S
     // An arrow key or drag can end a fit without requesting a zoom animation.
     const zoom = (from.zoomed !== zoomed || from.tile !== tile) && from.placement === item.placement;
     const reveal = !item.grab && !fullscreen && sidebar && !from.sidebar && width > from.layout.bounds.width;
-    if (covered || (!visibility && !full && !zoom && !reveal)) return;
+    // Layout can change behind a closed or minimized window. Starting
+    // motion here would expose it even though it was never restored.
+    if (covered || (hidden && from.hidden) || (!visibility && !full && !zoom && !reveal)) return;
     if (visibility) {
       const stage = node.parentElement!;
       if (!hidden) node.focus({ preventScroll: true });

@@ -235,3 +235,30 @@
 .example-lights output { height: 16px; text-transform: capitalize; }
 .example-checks { display: grid; gap: 14px; width: fit-content; margin: auto; }
 .component-sample > .dg-form-row { background: var(--dg-selected); border-radius: 14px; }
+
+.component-sample .dg-detail { height: 214px; box-shadow: 0 0 0 1px var(--dg-line); border-radius: 10px; }
+.component-sample .dg-sources { max-height: 215px; }
+.component-sample .dg-detail-navigation .dg-list { padding: 4px; }
+.component-sample .progress-sample { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; align-items: center; }
+.component-sample .progress-sample .dg-stepper { width: auto; }
+.component-sample .dg-tabs + output, .component-sample .dg-sources + output { display: block; text-align: center; margin-top: 12px; }
+
+.stack-sample { display: grid; gap: 10px; text-align: center; }
+.sample-windows { height: 166px; position: relative; isolation: isolate; }
+.sample-windows button {
+  position: absolute;
+  width: 72%;
+  height: 106px;
+  border: 1px solid var(--dg-line);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px #0002;
+  padding: 0 12px;
+  text-align: left;
+  color: var(--dg-title);
+  background: var(--dg-paper);
+}
+.sample-windows button[aria-pressed=true] { background: var(--dg-panel); box-shadow: 0 8px 22px #0003; }
+.sample-windows span { display: block; height: 6px; margin-top: 10px; background: var(--dg-line); border-radius: 6px; }
+.sample-windows span:last-child { width: 60%; }
+.sample-launchers { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.stack-sample output { color: var(--dg-title); font-size: 12px; }

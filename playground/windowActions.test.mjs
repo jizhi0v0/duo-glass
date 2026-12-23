@@ -78,3 +78,21 @@ test("the title stays up while the lower edge bends, then lands on the thumbnail
     x: layout.bounds.x + end.x, y: layout.bounds.y + end.top, width: end.width, height: end.height,
   }, target);
 });
+
+test("a thumbnail beside or above the title keeps a valid shape in both directions", () => {
+  const from = { x: 135, y: 400, width: 690, height: 480 };
+  for (const y of [400, 320]) {
+    const target = { x: 409, y, width: 28, height: 18 };
+    const at = t => fold(from, target, 220, 16, t);
+    for (let i = 0; i <= 60; i++) {
+      const shape = at(i / 60);
+      assert.ok([shape.x, shape.top, shape.width, shape.height].every(Number.isFinite));
+      assert.ok(shape.width > 0 && shape.height > 0);
+      assert.doesNotMatch(shape.outline + shape.paper + shape.transform(100, 26), /NaN|Infinity/);
+    }
+    for (const [time, expected] of [[0, from], [1, target]]) {
+      const { x, top, width, height } = at(time);
+      assert.deepEqual({ x: from.x + x, y: from.y + top, width, height }, expected);
+    }
+  }
+});

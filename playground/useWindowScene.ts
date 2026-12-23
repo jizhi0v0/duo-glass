@@ -12,7 +12,8 @@ type Frame = WindowStatus & {
   edits: Partial<Record<Mode, Values>>;
   query?: string;
   compactSidebar?: boolean;
-  example?: string;
+  example?: { id: string };
+  sampleEdited?: boolean;
 };
 type Scene = Desktop<Frame>;
 
@@ -112,9 +113,10 @@ export function useWindowScene(view: "frame" | "stack" | "settings" | "component
     return {
       title, front, hidden: hidden?.kind, fullscreen, zoomed: !!zoom && !zoom.tile, tile: zoom?.tile, placement, slot, layout, values,
       grab: held?.grab ?? null, compact, sidebar: compact ? !!state.compactSidebar : sidebar && split !== 0, act, commit, change, showSidebar,
-      example: state.example, selectExample: (example: string) => update({ example }),
+      example: state.example, selectExample: (id: string) => update({ example: { id } }),
+      markSampleEdited: () => { if (!state.example && !state.sampleEdited) update({ sampleEdited: true }); },
       search: application || title === "Settings" ? { query: state.query ?? "", change: (query: string) => update({ query }) } : null,
-      dirty: !!(values || placement || expanded || !sidebar || hidden || fullscreen || zoom || state.query || state.compactSidebar || state.example),
+      dirty: !!(values || placement || expanded || !sidebar || hidden || fullscreen || zoom || state.query || state.compactSidebar || state.example || state.sampleEdited),
     };
   });
 

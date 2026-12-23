@@ -1,0 +1,6 @@
+/* Same entries as the package. Collections imports overlays and forms. */
+@import "@duoupdater/glass/material.css";
+@import "@duoupdater/glass/window.css";
+@import "@duoupdater/glass/desktop.css";
+@import "@duoupdater/glass/navigation.css";
+@import "@duoupdater/glass/collections.css";

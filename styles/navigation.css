@@ -12,13 +12,18 @@
   box-shadow: inset 0 .5px 1px #0003, inset 0 -1px 1px #fff4, 0 0 0 .5px #0001;
 }
 .dg-search:has(input:focus) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dg-accent) 55%, transparent); }
-.dg-search label { display: flex; align-items: center; padding: 0 7px; gap: 4px; min-width: 0; flex: 1; }
+.dg-search label { position: relative; display: flex; align-items: center; height: 100%; min-width: 0; flex: 1; }
 .dg-search svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.4; opacity: .58; }
+/* The field owns the hit area under the icon, including double-clicks. */
+.dg-search label svg { position: absolute; inset-inline-start: 7px; pointer-events: none; }
 .dg-search input {
   appearance: none;
+  box-sizing: border-box;
   border: 0;
-  padding: 0;
+  padding-block: 0;
+  padding-inline: 25px 7px;
   width: 100%;
+  height: 100%;
   min-width: 0;
   color: inherit;
   font: inherit;
