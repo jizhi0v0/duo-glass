@@ -1,10 +1,10 @@
 # Use DuoGlass from a package
 
-The 0.3.0 source build adds controlled windows, navigation, forms,
+DuoGlass 0.3.0 adds controlled windows, navigation, forms,
 overlays and collections. The [component guide](components.md) describes
 each entry point. [DuoUpdater Web](https://github.com/jizhi0v0/duo-updater-site)
-is the application example. Use the matching site checkout to see the
-same controls together.
+is the application example. Try the controls together in the
+[desktop demo](https://duoupdater.app/).
 
 ## Build the two examples
 
@@ -43,7 +43,11 @@ directory. Change all four React majors to `18` to try that version.
 
 ## Upgrade an application
 
-Keep the archive with the application that installs it. Use a new filename
+For a registry installation, run `npm install @duoupdater/glass@0.3.0`
+and commit the updated manifest and lockfile together.
+
+If you use the [GitHub archive](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.0),
+keep it with the application that installs it. Use a new filename
 for each version to give npm an unambiguous dependency and integrity entry.
 In the consuming project, copy the new archive to `vendor/` and run
 

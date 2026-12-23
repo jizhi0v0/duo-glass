@@ -4,26 +4,24 @@ DuoGlass brings translucent popovers, search fields, menus and callouts to
 HTML. Optional React components add highlights, wallpaper refraction,
 [desktop windows](#desktop-window), navigation, forms, overlays and lists.
 
-**0.3.0 source build** · [Component guide](docs/components.md) ·
+**[0.3.0](https://www.npmjs.com/package/@duoupdater/glass/v/0.3.0)** · [Component guide](docs/components.md) ·
 [Examples and upgrades](docs/consumer.md) · [Changes](CHANGELOG.md)
 
 **[Open the Playground](https://duoupdater.app/duoglass)** ·
 [Roadmap](ROADMAP.md) ·
 [@duoupdater/glass on npm](https://www.npmjs.com/package/@duoupdater/glass) ·
-[Download v0.2.0](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.2.0) ·
+[Download v0.3.0](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.0) ·
 [See it in DuoUpdater](https://duoupdater.app/) ·
 [MIT license](LICENSE)
 
-[![DuoGlass Playground showing a translucent wallpaper picker and controls for blur, tint, highlights and refraction](https://github.com/jizhi0v0/duo-glass/raw/refs/tags/v0.2.0/playground/preview.png)](https://duoupdater.app/duoglass)
+[![DuoGlass Playground showing a translucent wallpaper picker and controls for blur, tint, highlights and refraction](https://raw.githubusercontent.com/jizhi0v0/duo-glass/v0.3.0/playground/preview.png)](https://duoupdater.app/duoglass)
 
 ## Quick start
 
 ### Plain HTML
 
-For the 0.3.0 source build, run `npm ci` and `npm run build:css` in the
-library root. Save the resulting `duoglass.css` beside your HTML file.
-The [published 0.2.0 stylesheet](https://github.com/jizhi0v0/duo-glass/releases/download/v0.2.0/duoglass.css)
-also supports this offline example.
+Download [duoglass.css](https://github.com/jizhi0v0/duo-glass/releases/download/v0.3.0/duoglass.css)
+and save it beside your HTML file. This example works offline.
 
 ```html
 <link rel="stylesheet" href="./duoglass.css">
@@ -36,19 +34,12 @@ also supports this offline example.
 
 ### Bundlers and React
 
-For 0.3.0, [build the archive](#build-from-source) or use the supplied
-`duoupdater-glass-0.3.0.tgz`. Copy it to your application's `vendor/`
-directory and run the following command from the application root.
-
 ```sh
-npm install ./vendor/duoupdater-glass-0.3.0.tgz
+npm install @duoupdater/glass@0.3.0
 ```
 
-To install the latest published version from the registry, use
-`npm install @duoupdater/glass`. The 0.2.0 release covers the original
-window and material APIs. The new controls require 0.3.0.
-
-Import the stylesheet once in your app's entry point.
+Import the stylesheet once in your app's entry point. For windows, forms,
+menus and lists, see the [component guide](docs/components.md).
 
 ```js
 import "@duoupdater/glass/material.css";
@@ -72,10 +63,10 @@ to see how the edges of the window bend the wallpaper.
 
 ### GitHub archive
 
-To pin the GitHub release, install the v0.2.0 archive directly.
+To pin the GitHub release, install the v0.3.0 archive directly.
 
 ```sh
-npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.2.0/duoupdater-glass-0.2.0.tgz
+npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.3.0/duoupdater-glass-0.3.0.tgz
 ```
 
 ### Build from source
@@ -88,21 +79,21 @@ with your manifest and lockfile for reproducible installs.
 The package contains CSS, ES modules, TypeScript declarations and the
 license. The editor and its artwork stay in the source repository.
 
-Use the packed 0.3.0 checkout for the [new components](docs/components.md).
 Run `npm run build:css` for a standalone `duoglass.css` that includes all
-component styles. The v0.2.0 archive links above are versioned separately.
+component styles.
 Follow the [consumer walkthrough](docs/consumer.md) to build a CSS-only
 panel or a React reading list outside this repository.
 
 ## Playground
 
-After `npm ci`, run `npm run playground` from this repository and visit
+Open the [hosted Playground](https://duoupdater.app/duoglass). To run it
+locally, use `npm ci` and `npm run playground` in this repository, then visit
 [127.0.0.1:4173](http://127.0.0.1:4173/). Under **Popover**, select a surface
 or use the search field, sort button and info button in the preview. Pick
 Grid to inspect the edges. For a single-pass panel, switch off Highlights
 and set Refraction to zero.
 
-Under **Windows**, choose **Window** or open [the window preview](http://127.0.0.1:4173/#window).
+Under **Windows**, choose **Window** or open [the window preview](https://duoupdater.app/duoglass#window).
 Drag the title bar to move the empty Finder-style shell or drag an edge or
 corner to resize it. Drag the divider to adjust the sidebar. Pull it far
 enough left to collapse it, then switch **Sidebar** on to restore its width.
@@ -116,7 +107,7 @@ edge to reveal the lights again, or press Escape to return. Option-click
 green to fit the empty folder and repeat to restore the previous size.
 Moving or resizing the fitted window sets a new placement.
 
-Choose **Stack** or open [two overlapping windows](http://127.0.0.1:4173/#stack).
+Choose **Stack** or open [two overlapping windows](https://duoupdater.app/duoglass#stack).
 Press either document to bring it forward. The rear red and yellow buttons
 work without raising that window. Use **Front** to reach a covered window,
 or Tab to its frame and press Enter or Space. Tab again to reach the lights.
@@ -132,7 +123,7 @@ the window at full height clears the previous size. Drag an edge to
 resize it again. The search field accepts and clears text. The shell has
 no settings data or results. Narrow screens get a smaller frame and sidebar.
 
-Choose [Components](http://127.0.0.1:4173/#components) for individual
+Choose [Components](https://duoupdater.app/duoglass#components) for individual
 controls. Click the current example in the inspector to search by name or
 group, then press Enter to open the highlighted result. Use the previous
 and next buttons to step through the catalog, even with the sidebar hidden.
@@ -143,9 +134,9 @@ cycle, minimize and restore them.
 Hover over the green light on the frame for tiling options. Double-click its
 title bar to fill the canvas or restore the previous position.
 
-To see how the controls work together, build the matching
-[DuoUpdater site](https://github.com/jizhi0v0/duo-updater-site#duoglass)
-and open the gear in its menu bar demo. See the
+To see how the controls work together, open the gear in the menu bar
+demo on the [DuoUpdater home page](https://duoupdater.app/) at desktop width.
+See the [site source](https://github.com/jizhi0v0/duo-updater-site#duoglass) and
 [application reference](docs/updater.md) for measured behavior and limits.
 
 Window, Stack, Settings and Components keep separate layouts. Each frame remembers its position,

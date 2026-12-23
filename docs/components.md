@@ -1,10 +1,10 @@
 # Windows, navigation, forms and collections
 
-[Local Playground](../README.md#playground) ·
+[Playground](https://duoupdater.app/duoglass#components) ·
 [Sample source](../playground/Components.tsx) · [Examples and installation](consumer.md)
 
-These entries are in the `0.3.0` source build. Pack the checkout
-before installing it in a consumer. Each group has its own CSS import.
+Install with `npm install @duoupdater/glass@0.3.0`.
+Each group has its own CSS import.
 Use React 18 or newer and matching React DOM for the interactive examples. Supply text in the
 reader's language, including accessible labels for icon buttons.
 

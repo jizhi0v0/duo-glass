@@ -4,17 +4,18 @@ Build a complete web recreation of DuoUpdater and an open-source collection
 of macOS-style components that other applications can use independently.
 Each milestone advances both projects.
 
-**P10 · Local 0.3.0 build** · [Installation and upgrades](docs/consumer.md) ·
+**P10 · [DuoGlass 0.3.0](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.0)** · [Installation and upgrades](docs/consumer.md) ·
 [Component guide](docs/components.md) · [Desktop session](docs/updater.md#p9--desktop-session)
 
-The library archive and matching site are prepared together. Publication
-and live verification remain separate steps.
+Install `@duoupdater/glass@0.3.0` from npm or download the release archive.
+The [Playground](https://duoupdater.app/duoglass#components) groups the
+examples by task and supports search by component or group name.
 
 ## P3–P9 · Settings and desktop windows
 
-Open the gear in the menu bar demo in the matching [site checkout](https://github.com/jizhi0v0/duo-updater-site).
-The [local Playground](README.md#playground) demonstrates
-individual controls with neutral examples. The site owns the application.
+Open the gear in the [DuoUpdater demo](https://duoupdater.app/) at desktop
+width. The [site](https://github.com/jizhi0v0/duo-updater-site) owns the
+application state and sample data.
 
 | Stage | Home page | [DuoGlass APIs](docs/components.md) |
 | --- | --- | --- |
@@ -26,8 +27,8 @@ individual controls with neutral examples. The site owns the application.
 | P8 | Search the app list, read notes and simulate updates and restores. | Tab strip, source list, progress bar and ring, detail pane |
 | P9 | Open auxiliary windows, cycle focus, inspect shared history, quit and relaunch. | Window ordering, activation, dismissal and restoration |
 
-See the [measurements and checks](docs/updater.md). The site consumes a
-packed build from source. The npm release remains separate.
+See the [measurements and checks](docs/updater.md). The site pins the
+0.3.0 npm archive in its `vendor/` directory.
 
 ## Shipped in 0.2.0
 
