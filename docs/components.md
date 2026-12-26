@@ -3,7 +3,7 @@
 [Playground](https://duoupdater.app/duoglass#components) ·
 [Sample source](../playground/Components.tsx) · [Examples and installation](consumer.md)
 
-Install with `npm install @duoupdater/glass@0.3.0`.
+Install with `npm install @duoupdater/glass@0.3.1`.
 Each group has its own CSS import.
 Use React 18 or newer and matching React DOM for the interactive examples. Supply text in the
 reader's language, including accessible labels for icon buttons.
@@ -87,6 +87,8 @@ export function GridOptions() {
   for a portal in browsers without the Popover API.
 - Both popups use the viewport by default. Add `data-dg-desktop=""` to
   a containing element to keep them within the visible part of a demo.
+  On a zoomed page the available space follows the visible viewport.
+  Keep the trigger in view and let long help text scroll inside the bubble.
 - `Stepper` takes an integer within inclusive `min` and `max` bounds.
   Include the visible value in `label`. Use the up and down arrows, Home
   and End, or hold a button to repeat. Use `increaseLabel` and
@@ -216,6 +218,10 @@ export function Documents() {
 Import `@duoupdater/glass/overlays.css` once. It includes the forms
 stylesheet. The components use the browser top layer to escape clipped
 windows. An ancestor marked `data-dg-desktop` bounds placement.
+A modal sheet and its menus can use the visible viewport when the desktop
+has scrolled too far out of view. Pinch zoom and a software keyboard can
+change that space without resizing the page. A layout resize still
+dismisses transient menus.
 
 ```tsx
 import { useState } from "react";

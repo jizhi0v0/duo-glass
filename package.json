@@ -1,6 +1,6 @@
 {
   "name": "@duoupdater/glass",
-  "version": "0.3.1-rc.1",
+  "version": "0.3.1",
   "description": "Glass styles for HTML and React components for windows, navigation, forms, overlays and collections",
   "license": "MIT",
   "homepage": "https://duoupdater.app/duoglass",

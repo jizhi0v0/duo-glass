@@ -25,6 +25,16 @@ function ComponentBrowser({ selected, choose, close }: {
     row?.scrollIntoView({ block: "nearest" });
   }, [query]);
 
+  // The keyboard can shrink the dialog after focus and selection settle.
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    const observer = new ResizeObserver(() => {
+      node.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   function pick(id: string) {
     close();
     choose(id);

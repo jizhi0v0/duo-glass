@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { visibleArea } from "./overlaySpace.js";
+import { observeViewport, visibleArea } from "./overlaySpace.js";
 import { useFormPopup, usePopoverSupport } from "./formPopup.js";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -60,10 +60,10 @@ export function Sheet({ open, title, onCancel, onAfterClose, children, width = 4
         }
         return;
       }
-      const { left, top, right, bottom } = visibleArea(stage, true, 8);
+      const { left, top, right, bottom, dx, dy } = visibleArea(stage, true, 8);
       const parent = owner?.getBoundingClientRect() ?? stage?.getBoundingClientRect();
-      const x = parent ? parent.left + parent.width / 2 : (left + right) / 2;
-      const y = parent ? parent.top + parent.height / 2 : (top + bottom) / 2;
+      const x = parent ? parent.left + dx + parent.width / 2 : (left + right) / 2;
+      const y = parent ? parent.top + dy + parent.height / 2 : (top + bottom) / 2;
       node.style.maxWidth = Math.max(0, right - left) + "px";
       node.style.maxHeight = Math.max(0, bottom - top) + "px";
       const w = node.offsetWidth, h = node.offsetHeight;
@@ -77,12 +77,14 @@ export function Sheet({ open, title, onCancel, onAfterClose, children, width = 4
       first?.focus({ preventScroll: true });
     }
     place();
+    const stopViewport = observeViewport(place);
     const observer = new ResizeObserver(place);
     observer.observe(node);
     if (stage) observer.observe(stage);
     window.addEventListener("resize", place);
     document.addEventListener("scroll", place, true);
     return () => {
+      stopViewport();
       observer.disconnect();
       window.removeEventListener("resize", place);
       document.removeEventListener("scroll", place, true);

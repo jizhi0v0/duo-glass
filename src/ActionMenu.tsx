@@ -1,11 +1,11 @@
 "use client";
 
 import {
-  useCallback, useEffect, useId, useLayoutEffect, useRef, useState,
+  useCallback, useId, useLayoutEffect, useRef, useState,
   type KeyboardEvent, type MouseEvent, type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { observeDialog, popupSpace } from "./overlaySpace.js";
+import { clientOffset, observeDialog, observeViewport, popupSpace } from "./overlaySpace.js";
 import { revealOption, usePopoverSupport } from "./formPopup.js";
 
 export type MenuItem = {
@@ -52,7 +52,11 @@ export function ActionMenu({ items, label, contextOnly, children }: {
         if (event.defaultPrevented) return;
         event.preventDefault();
         const { clientX: x, clientY: y } = event;
-        show(event.currentTarget, !x && !y, x || y ? { x, y } : undefined);
+        if (!x && !y) return show(event.currentTarget, true);
+        // A context menu belongs at the original click, even if its
+        // trigger moves during a sheet transition or a viewport pan.
+        const { dx, dy } = clientOffset();
+        show(event.currentTarget, false, { x: x + dx, y: y + dy });
       },
       onKeyDown(event) {
         if (event.defaultPrevented || event.nativeEvent.isComposing || event.target !== event.currentTarget) return;
@@ -80,12 +84,14 @@ function position(menu: HTMLElement, anchor: Anchor, nested: boolean, stage: Ele
   const frame = {
     left: space.x(rect.left), top: space.y(rect.top), right: space.x(rect.right), bottom: space.y(rect.bottom),
   };
-  menu.style.maxWidth = Math.max(0, right - left) + "px";
+  menu.style.setProperty("--dg-menu-width", Math.max(0, right - left) + "px");
   const list = menu.firstElementChild as HTMLElement;
   list.style.maxHeight = Math.max(0, bottom - top - 10) + "px";
+  const selected = list.querySelector<HTMLElement>("[data-active]");
+  if (selected) revealOption(selected);
   const w = menu.offsetWidth, h = menu.offsetHeight;
-  let x = anchor.point ? space.x(anchor.point.x) : frame.left;
-  let y = anchor.point ? space.y(anchor.point.y) : frame.bottom + 3;
+  let x = anchor.point ? space.x(anchor.point.x - space.dx) : frame.left;
+  let y = anchor.point ? space.y(anchor.point.y - space.dy) : frame.bottom + 3;
   if (nested) {
     x = frame.right + 3;
     if (x + w > right && frame.left - left > right - frame.right) x = frame.left - w - 3;
@@ -95,6 +101,7 @@ function position(menu: HTMLElement, anchor: Anchor, nested: boolean, stage: Ele
   }
   menu.style.left = Math.max(left, Math.min(right - w, x)) + "px";
   menu.style.top = Math.max(top, Math.min(bottom - h, y)) + "px";
+  return list.scrollTop;
 }
 
 function MenuLevel({ id, items, label, anchor, root, close, back }: {
@@ -111,19 +118,32 @@ function MenuLevel({ id, items, label, anchor, root, close, back }: {
   const first = items.findIndex(item => !item.disabled);
   const [active, setActive] = useState(anchor.keyboard ? first : -1);
   const [child, setChild] = useState<{ index: number; anchor: Anchor }>();
+  const placedScroll = useRef(0);
   const nested = !!back;
-  const pending = useRef<number | undefined>(undefined);
+  const pending = useRef<{ timer: number; index: number; label: string } | undefined>(undefined);
   const search = useRef({ text: "", time: 0 });
-  const clear = () => { clearTimeout(pending.current); pending.current = undefined; };
-  useEffect(() => clear, []);
+  const clear = () => { clearTimeout(pending.current?.timer); pending.current = undefined; };
+  useLayoutEffect(() => clear, []);
+  useLayoutEffect(() => {
+    // A host may replace the hovered row without moving the pointer.
+    // Keep a refreshed submenu, but never open a new target on its timer.
+    const hover = pending.current;
+    if (!hover) return;
+    const item = items[hover.index];
+    if (!item?.items?.length || item.disabled || item.label !== hover.label) {
+      clear();
+      setActive(-1);
+    }
+  });
   useLayoutEffect(() => {
     const menu = ref.current!;
     const stage = root.closest("[data-dg-desktop]");
     if (enhanced) menu.showPopover();
     else menu.style.colorScheme = getComputedStyle(root).colorScheme;
-    const place = () => position(menu, anchor, nested, stage);
+    const place = () => { placedScroll.current = position(menu, anchor, nested, stage); };
     place();
     menu.focus({ preventScroll: true });
+    const stopViewport = observeViewport(place);
     const observer = new ResizeObserver(place);
     observer.observe(menu);
     const stopObserving = observeDialog(menu, observer, place);
@@ -154,6 +174,7 @@ function MenuLevel({ id, items, label, anchor, root, close, back }: {
       window.addEventListener("resize", dismiss);
     }
     return () => {
+      stopViewport();
       observer.disconnect();
       stopObserving?.();
       for (const name of events) document.removeEventListener(name, outside, true);
@@ -177,8 +198,10 @@ function MenuLevel({ id, items, label, anchor, root, close, back }: {
     if (!item || item.disabled) return;
     clear();
     if (item.items) {
+      const element = row(index);
+      placedScroll.current = element.parentElement!.scrollTop;
       setActive(index);
-      setChild({ index, anchor: { element: row(index), keyboard } });
+      setChild({ index, anchor: { element, keyboard } });
     } else {
       close();
       item.action();
@@ -224,7 +247,11 @@ function MenuLevel({ id, items, label, anchor, root, close, back }: {
     onKeyDown={navigate} onMouseDown={event => event.preventDefault()}
     onContextMenu={event => event.preventDefault()}
     onPointerLeave={() => { if (!child) clear(); }}>
-    <span className="dg-picker-items" tabIndex={-1} onScroll={() => { if (child) select(active, false); }}>
+    <span className="dg-picker-items" tabIndex={-1} onScroll={event => {
+      // A queued scroll from revealing the owner during layout must
+      // not dismiss its newly positioned submenu.
+      if (child && event.currentTarget.scrollTop !== placedScroll.current) select(active, false);
+    }}>
       {items.map((item, i) => <span key={i} id={id + "-" + i}
         role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={item.checked}
         aria-disabled={item.disabled} aria-haspopup={item.items && "menu"}
@@ -233,7 +260,9 @@ function MenuLevel({ id, items, label, anchor, root, close, back }: {
         onPointerMove={event => {
           if (event.pointerType !== "mouse" || active === i && (!item.items || child?.index === i || pending.current !== undefined)) return;
           select(item.disabled ? -1 : i, false);
-          if (item.items && !item.disabled) pending.current = window.setTimeout(() => enter(i, false), 150);
+          if (item.items?.length && !item.disabled) {
+            pending.current = { index: i, label: item.label, timer: window.setTimeout(() => enter(i, false), 150) };
+          }
         }}
         onClick={event => { if (!event.ctrlKey && event.button === 0) enter(i, false); }}>
         {item.checked && <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 5 10l5-8" /></svg>}

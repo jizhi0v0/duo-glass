@@ -255,7 +255,14 @@ button.dg-info:is(:hover, :focus-visible) { opacity: 1; background: transparent;
   line-height: 18px;
   box-shadow: 0 1px 4px #0003, 0 8px 22px #0004;
 }
-.dg-tooltip > :first-child { padding: 14px; border-radius: inherit; }
+.dg-tooltip > :first-child {
+  --dg-callout-padding: 14px;
+  max-height: var(--dg-callout-height);
+  padding: var(--dg-callout-padding);
+  /* Leave room for a line of scrollable text above a software keyboard. */
+  padding-block: clamp(0px, (var(--dg-callout-height, 100vh) - 1lh) / 2, var(--dg-callout-padding));
+  border-radius: inherit;
+}
 .dg-tooltip::before { mask: var(--dg-shape) center / 100% 100% no-repeat; }
 .dg-tooltip > svg {
   position: absolute;

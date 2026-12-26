@@ -15,7 +15,7 @@ console.log(renderToString(<>
   <Window>
     <Window.Sidebar />
     <Window.Main>
-      <Window.Toolbar>Documents</Window.Toolbar>
+      <Window.Toolbar><Window.Group className="tools">Documents</Window.Group></Window.Toolbar>
       <Window.Content>Field guide</Window.Content>
     </Window.Main>
   </Window>

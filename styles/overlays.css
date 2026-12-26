@@ -1,7 +1,8 @@
 @import "./forms.css";
 
 .dg-action-menu {
-  min-width: min(140px, 100%);
+  min-width: min(140px, var(--dg-menu-width, 100%));
+  max-width: var(--dg-menu-width, 100%);
   outline: none;
 }
 .dg-action-menu:not([popover]) { z-index: 2147483647; }
@@ -90,4 +91,4 @@ button.dg-button:focus-visible { outline: 2px solid #539ffd; outline-offset: 2px
   .dg-sheet, button.dg-button { border: 1px solid ButtonText; }
 }
 .dg-popover { outline: none; }
-.dg-popover > div:first-child { padding: 20px; }
+.dg-popover > div:first-child { --dg-callout-padding: 20px; }

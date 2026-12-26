@@ -1,7 +1,16 @@
 # DuoGlass changes
 
-## 0.3.1-rc.1 · Release candidate
+## 0.3.1
 
+[Release archive](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.1) ·
+[npm package](https://www.npmjs.com/package/@duoupdater/glass/v/0.3.1)
+
+- Keep help, pickers, action menus, sheets and popovers in the visible
+  part of a zoomed page. Account for panning in Safari on iPhone.
+- Fit component search and Export above the on-screen keyboard. Keep the
+  close button and copy actions accessible on narrow screens.
+- Document [supported CSS and window parts](docs/consumer.md#supported-styling-and-window-parts).
+  Check host theme overrides and all five window parts during upgrades.
 - Choosing the current picker value briefly restores its highlight during
   dismissal. Help expands and settles around the pointer. Both respect
   reduced motion. See [the reference measurements](docs/fidelity.md).

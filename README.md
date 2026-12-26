@@ -4,23 +4,23 @@ DuoGlass brings translucent popovers, search fields, menus and callouts to
 HTML. Optional React components add highlights, wallpaper refraction,
 [desktop windows](#desktop-window), navigation, forms, overlays and lists.
 
-**[0.3.0](https://www.npmjs.com/package/@duoupdater/glass/v/0.3.0)** · [Component guide](docs/components.md) ·
+**[0.3.1](https://www.npmjs.com/package/@duoupdater/glass/v/0.3.1)** · [Component guide](docs/components.md) ·
 [Examples and upgrades](docs/consumer.md) · [Changes](CHANGELOG.md)
 
 **[Open the Playground](https://duoupdater.app/duoglass)** ·
 [Roadmap](ROADMAP.md) ·
 [@duoupdater/glass on npm](https://www.npmjs.com/package/@duoupdater/glass) ·
-[Download v0.3.0](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.0) ·
+[Download v0.3.1](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.1) ·
 [See it in DuoUpdater](https://duoupdater.app/) ·
 [MIT license](LICENSE)
 
-[![DuoGlass Playground showing a translucent wallpaper picker and controls for blur, tint, highlights and refraction](https://raw.githubusercontent.com/jizhi0v0/duo-glass/v0.3.0/playground/preview.png)](https://duoupdater.app/duoglass)
+[![DuoGlass Playground showing a translucent wallpaper picker and controls for blur, tint, highlights and refraction](https://raw.githubusercontent.com/jizhi0v0/duo-glass/v0.3.1/playground/preview.png)](https://duoupdater.app/duoglass)
 
 ## Quick start
 
 ### Plain HTML
 
-Download [duoglass.css](https://github.com/jizhi0v0/duo-glass/releases/download/v0.3.0/duoglass.css)
+Download [duoglass.css](https://github.com/jizhi0v0/duo-glass/releases/download/v0.3.1/duoglass.css)
 and save it beside your HTML file. This example works offline.
 
 ```html
@@ -35,7 +35,7 @@ and save it beside your HTML file. This example works offline.
 ### Bundlers and React
 
 ```sh
-npm install @duoupdater/glass@0.3.0
+npm install @duoupdater/glass@0.3.1
 ```
 
 Import the stylesheet once in your app's entry point. For windows, forms,
@@ -59,14 +59,17 @@ Try opening the sort menu over the wallpaper list. The menu blurs the
 live text underneath it. Switch to Grid and move the Refraction slider
 to see how the edges of the window bend the wallpaper.
 
+See the [styling and component contract](https://github.com/jizhi0v0/duo-glass/blob/v0.3.1/docs/consumer.md#supported-styling-and-window-parts)
+for supported class names, theme variables and window parts.
+
 ## Other installation options
 
 ### GitHub archive
 
-To pin the GitHub release, install the v0.3.0 archive directly.
+To pin the GitHub release, install the v0.3.1 archive directly.
 
 ```sh
-npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.3.0/duoupdater-glass-0.3.0.tgz
+npm install https://github.com/jizhi0v0/duo-glass/releases/download/v0.3.1/duoupdater-glass-0.3.1.tgz
 ```
 
 ### Build from source

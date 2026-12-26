@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import { launchBrowser } from "../../tests/browser.mjs";
 
 // Use a real HTTP cache. Playwright's request interception disables it.
@@ -367,6 +369,208 @@ test("a compact inspector opens a component even when the window is minimized", 
   await page.getByRole("button", { name: "Label options", exact: true }).waitFor();
   assert.ok(await browse.evaluate(el => el.scrollWidth <= el.clientWidth));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+});
+
+function emulateZoom(page) {
+  // Model a keyboard, pinch and pan independently of the layout viewport.
+  // Playwright viewport resizes also trigger rotation handlers that close menus.
+  async function viewport(left, top, width, height, visualClient = false) {
+    await page.evaluate(([offsetLeft, offsetTop, width, height, visualClient]) => {
+      const view = window.visualViewport;
+      const resize = width !== view.width || height !== view.height;
+      const pageLeft = scrollX + (visualClient ? 0 : offsetLeft);
+      const pageTop = scrollY + (visualClient ? 0 : offsetTop);
+      for (const [key, value] of Object.entries({ offsetLeft, offsetTop, width, height, pageLeft, pageTop })) {
+        Object.defineProperty(view, key, { configurable: true, value });
+      }
+      view.dispatchEvent(new Event(resize ? "resize" : "scroll"));
+    }, [left, top, width, height, visualClient]);
+  }
+  async function fits(locator) {
+    await locator.waitFor();
+    const { rect, view } = await locator.evaluate(node => {
+      const { left, right, top, bottom } = node.getBoundingClientRect();
+      const { offsetLeft: x, offsetTop: y, width, height } = visualViewport;
+      return { rect: [left, top, right, bottom], view: [x, y, x + width, y + height] };
+    });
+    assert.ok(rect[0] >= view[0] && rect[1] >= view[1] && rect[2] <= view[2] && rect[3] <= view[3],
+      JSON.stringify({ rect, view }));
+  }
+  return { viewport, fits };
+}
+
+test("a context menu keeps its click position while the visual viewport pans", async t => {
+  const { page, url } = await preview(t);
+  const { viewport } = emulateZoom(page);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Action menu" }).click();
+  const trigger = page.getByRole("button", { name: "Actions ⌄" });
+  await viewport(20, 10, 1000, 600, true);
+  await trigger.click({ button: "right", position: { x: 14, y: 8 } });
+  const menu = page.getByRole("menu");
+  const before = await menu.boundingBox();
+  // Safari's client rect moves by the pan distance, but the click
+  // should stay at the same fixed coordinates until a screen edge.
+  await trigger.evaluate(node => { node.style.translate = "-40px -25px"; });
+  await viewport(60, 35, 1000, 600, true);
+  assert.deepEqual(await menu.boundingBox(), before);
+  // A host transition can also move the trigger independently of the
+  // viewport. A context menu stays at the click, unlike a button menu.
+  await trigger.evaluate(node => { node.style.translate = "-25px -15px"; });
+  await viewport(60, 35, 990, 600, true);
+  assert.deepEqual(await menu.boundingBox(), before);
+});
+
+test("a short visual viewport keeps popover content visible and scrollable", async t => {
+  const { page, url } = await preview(t);
+  const { viewport, fits } = emulateZoom(page);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Interactive popover" }).click();
+  const trigger = page.getByRole("button", { name: "Label options", exact: true });
+  const rect = await trigger.boundingBox();
+  await trigger.click();
+  const bubble = page.getByRole("dialog", { name: "Label options" });
+  await viewport(0, rect.y + rect.height / 2 - 50, 1000, 100);
+  await fits(bubble);
+  const content = bubble.locator(":scope > div").first();
+  assert.ok(await content.evaluate(node => {
+    node.scrollTop = node.scrollHeight;
+    return node.clientHeight >= 18 && node.scrollTop > 0;
+  }));
+  await viewport(0, 0, 1280, 720);
+  assert.equal(await content.evaluate(node => getComputedStyle(node).paddingTop), "20px");
+});
+
+test("a menu keeps the keyboard selection and submenu visible on visual resize", async t => {
+  const { page, url } = await preview(t);
+  const { viewport, fits } = emulateZoom(page);
+  await page.goto(url + "#components");
+  await page.getByRole("option", { name: "Action menu" }).click();
+  const trigger = page.getByRole("button", { name: "Actions ⌄" });
+  const top = (await trigger.boundingBox()).y;
+  await trigger.press("ArrowDown");
+  await page.keyboard.press("End");
+  const owner = page.getByRole("menuitem", { name: "Label" });
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("End");
+  const child = page.getByRole("menuitemcheckbox", { name: "Green" });
+  await child.waitFor();
+  await viewport(0, top, 1000, 62);
+  await fits(owner);
+  await fits(child);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.getByRole("menu").count(), 2);
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator(".component-sample output").innerText(), "Green");
+  assert.ok(await trigger.evaluate(node => document.activeElement === node));
+
+  // Scrolling the parent list independently still dismisses its submenu.
+  await trigger.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowRight");
+  await child.waitFor();
+  await owner.evaluate(node => { node.parentElement.scrollTop = 0; });
+  await child.waitFor({ state: "hidden" });
+  assert.equal(await page.getByRole("menu").count(), 1);
+});
+
+test("zoomed touch controls fit the visible screen and reflow with the keyboard", async t => {
+  const { page, url } = await preview(t, undefined, { hasTouch: true, viewport: { width: 390, height: 844 } });
+  await page.goto(url + "#components");
+  const { viewport, fits } = emulateZoom(page);
+  await page.getByRole("button", { name: "Export", exact: true }).tap();
+  const panel = page.getByRole("dialog", { name: "Export material" });
+  await viewport(50, 80, 130, 281);
+  await fits(panel);
+  assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth));
+  await fits(panel.getByRole("button", { name: "Close" }));
+  await panel.getByRole("button", { name: "Close" }).tap();
+  await viewport(0, 0, 390, 844);
+  const browse = page.locator(".component-choice");
+  const dialog = page.getByRole("dialog", { name: "Browse components" });
+  // The software keyboard can arrive after the selection was revealed.
+  // In landscape there may only be space for a single row.
+  await browse.tap();
+  const search = dialog.getByRole("searchbox");
+  await search.fill("Progress");
+  await search.press("Enter");
+  await browse.tap();
+  await viewport(0, 0, 390, 146);
+  const selected = dialog.getByRole("option", { selected: true });
+  async function visibleSelection(label) {
+    assert.equal(await selected.innerText(), label);
+    await page.waitForFunction(() => {
+      const list = document.querySelector("dialog[open] [role=listbox]");
+      const row = list.querySelector('[aria-selected="true"]').getBoundingClientRect();
+      const area = list.getBoundingClientRect();
+      return row.top >= area.top - 1 && row.bottom <= area.bottom + 1;
+    }, null, { timeout: 2000 });
+    await fits(selected);
+  }
+  await visibleSelection("Progress");
+  await search.fill("InfoButton");
+  await visibleSelection("Help tooltip");
+  await selected.tap();
+  await viewport(0, 0, 390, 844);
+  for (const [name, control, role] of [
+    ["Help tooltip", "About label color", "tooltip"],
+    ["Action menu", "Actions ⌄", "menu"],
+    ["Interactive popover", "Label options", "dialog"],
+    ["Sheet", "Edit label…", "dialog"],
+  ]) {
+    await browse.tap();
+    await dialog.getByRole("searchbox").fill(name);
+    await viewport(0, 0, 390, 340);
+    await fits(dialog);
+    const result = dialog.getByRole("option", { name, exact: true });
+    await fits(result);
+    await result.tap();
+    await viewport(0, 0, 390, 844);
+    const trigger = page.getByRole("button", { name: control, exact: true });
+    await trigger.tap();
+    const surface = page.getByRole(role);
+    await viewport(40, 80, 195, 350);
+    await fits(surface);
+    await viewport(105, 140, 195, 350);
+    await fits(surface);
+    if (role === "tooltip") {
+      // On iPhone the client bounds already exclude the panned distance.
+      await viewport(90, 50, 195, 350, true);
+      const anchor = await trigger.boundingBox();
+      const box = await surface.boundingBox();
+      const tip = await surface.evaluate(node => parseFloat(node.style.transformOrigin));
+      assert.ok(Math.abs(box.x + tip - 90 - (anchor.x + anchor.width / 2)) < 1);
+      assert.ok(Math.abs(box.y + box.height - 50 - (anchor.y + anchor.height / 2 - 20)) < 1);
+    }
+    if (name === "Sheet") {
+      await surface.getByRole("combobox").tap();
+      const list = surface.getByRole("listbox");
+      await fits(list);
+      await list.getByRole("option", { name: "Green" }).tap();
+      await surface.getByRole("button", { name: "Apply" }).tap();
+      assert.equal(await page.locator(".component-sample output").innerText(), "Green");
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await surface.waitFor({ state: "hidden" });
+    assert.ok(await trigger.evaluate(node => node === document.activeElement));
+    await viewport(0, 0, 390, 844);
+  }
+
+  await browse.tap();
+  await dialog.getByRole("searchbox").fill("Picker");
+  await dialog.getByRole("option", { name: "Picker", exact: true }).tap();
+  const picker = page.getByRole("combobox", { name: "Color" });
+  await picker.tap();
+  const list = page.getByRole("listbox", { name: "Color" });
+  await viewport(0, 0, 310, 500, true);
+  const initial = await list.boundingBox();
+  await viewport(70, 50, 310, 500, true);
+  await fits(list);
+  const panned = await list.boundingBox();
+  assert.ok(Math.abs(panned.x - 70 - initial.x) < 1, JSON.stringify({ initial, panned }));
+  await list.getByRole("option", { name: "Green" }).tap();
+  assert.equal(await picker.innerText(), "Green");
 });
 
 test("the inspector dialogs reopen on Enter immediately after Escape", async t => {
@@ -1068,6 +1272,41 @@ test("context and button menus skip disabled items, transfer focus and dismiss o
   await trigger.click();
   await page.locator(".component-stage").click({ position: { x: 20, y: 90 } });
   assert.equal(await menus.count(), 0);
+});
+
+test("an asynchronous menu refresh cannot open a stale submenu", async t => {
+  const { page } = await preview(t);
+  // The Playground menu has fixed entries. Render a consumer that can
+  // replace its items without moving the pointer or closing the menu.
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL("./menu-refresh.tsx", import.meta.url))],
+    bundle: true, outdir: "out", write: false, jsx: "automatic",
+  });
+  await page.setContent('<main></main><output></output>');
+  await page.addStyleTag({ content: outputFiles.find(file => file.path.endsWith(".css")).text });
+  await page.addScriptTag({ content: outputFiles.find(file => file.path.endsWith(".js")).text });
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  const refresh = mode => page.evaluate(detail => dispatchEvent(new CustomEvent("refresh", { detail })), mode);
+  const trigger = page.getByRole("button", { name: "Actions" });
+  const menus = page.getByRole("menu");
+  for (const mode of ["remove", "disable", "replace", "refresh"]) {
+    await refresh("initial");
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "More" }).hover();
+    await refresh(mode);
+    await page.clock.runFor(200);
+    if (mode === "refresh") {
+      await page.getByRole("menuitem", { name: "Current action" }).click();
+      assert.equal(await page.locator("output").innerText(), "Current action");
+    } else {
+      assert.equal(await menus.count(), 1, mode);
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Enter");
+      assert.equal(await page.locator("output").innerText(), "First action");
+    }
+    assert.equal(await menus.count(), 0);
+  }
 });
 
 test("an action menu stays open on sidebar scroll and dismisses when its trigger moves", async t => {

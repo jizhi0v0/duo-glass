@@ -321,6 +321,7 @@ h1 span:last-child {
 .component-imports .row { font-size: 12px; color: var(--muted); }
 .component-imports .primary { flex: none; }
 .component-browser {
+  container-type: size;
   padding: 12px;
   height: min(536px, 88dvh);
   border-radius: 18px;
@@ -457,6 +458,27 @@ dialog pre, .component-imports pre { padding: 16px; background: #171b28; color: 
 dialog code, .component-imports code { font-size: 12px; }
 .component-imports pre { padding: 12px; margin-block: 4px 8px; line-height: 1.5; }
 dialog button[aria-label="Close"] { padding: 7px; }
+/* Pinch zoom can leave a narrow strip of the layout viewport visible. */
+dialog.dg-popup {
+  container-type: inline-size;
+  padding: clamp(8px, var(--screen-width, 100vw) * .2 - 26px, 26px);
+}
+dialog.dg-popup h2 { overflow-wrap: anywhere; }
+dialog.dg-popup .row:last-child { flex-wrap: wrap; }
+@container (max-width: 190px) {
+  .component-browser label svg, .browser-footer span[aria-hidden] { display: none; }
+  .component-browser label { padding-inline: 6px; }
+  .component-browser .dg-list-label > span { -webkit-line-clamp: unset; }
+  .dg-popup .segments button, .dg-popup button.primary { padding-inline: 5px; }
+  .dg-popup pre { padding: 8px; }
+}
+@container (max-height: 140px) {
+  .component-browser .row { margin-bottom: 4px; }
+  .component-browser .dg-list { min-height: 36px; }
+  .component-browser .dg-empty { padding-block: 4px; }
+  /* Keep the live count available to screen readers in landscape. */
+  .browser-footer { position: absolute; clip-path: inset(50%); }
+}
 .opaque-note { display: none; }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .opaque-note { display: block; font-size: 13px; color: var(--muted); }

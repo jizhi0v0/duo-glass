@@ -2,7 +2,7 @@ import {
   useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent,
 } from "react";
-import { observeDialog, popupSpace } from "./overlaySpace.js";
+import { observeDialog, observeViewport, popupSpace } from "./overlaySpace.js";
 import { shapeCallout } from "./callout.js";
 
 const useLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -29,32 +29,34 @@ function position(button: HTMLElement, popup: HTMLElement, desktop: Element | nu
   const centerY = localY(anchor.top + anchor.height / 2);
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
   const content = popup.firstElementChild as HTMLElement;
-  popup.style.maxWidth = Math.max(0, right - left) + "px";
+  const width = Math.max(0, right - left);
+  popup.style.maxWidth = width + "px";
 
   if (popup.classList.contains("dg-tooltip")) {
     // Leave room for the curved pointer and a small gap next to the icon.
-    const above = centerY - top - 20;
-    const below = bottom - centerY - 20;
+    const anchorY = clamp(centerY, top, bottom);
+    const above = anchorY - top - 20;
+    const below = bottom - anchorY - 20;
     // Only use the smaller side if the whole text fits. A single height
     // limit keeps a flip from resizing the bubble in its own observer.
-    content.style.maxHeight = Math.max(0, above, below) + "px";
+    content.style.setProperty("--dg-callout-height", Math.max(0, above, below) + "px");
     const up = above >= below || content.scrollHeight <= above;
     const x = clamp(centerX - popup.offsetWidth / 2, left, right - popup.offsetWidth);
     popup.style.left = x + "px";
-    popup.style.top = (up ? centerY - popup.offsetHeight - 20 : centerY + 20) + "px";
+    popup.style.top = (up ? anchorY - popup.offsetHeight - 20 : anchorY + 20) + "px";
     shapeCallout(popup, popup.querySelector<SVGPathElement>(":scope > svg > path")!, centerX - x, up, true);
     return;
   }
 
   // Align the ticked row with the control, even with a scrollable list.
-  popup.style.minWidth = Math.min(anchor.width, right - left) + "px";
+  popup.style.minWidth = Math.min(anchor.width, width) + "px";
   content.style.maxHeight = Math.max(0, bottom - top - 10) + "px";
   const row = content.querySelector<HTMLElement>('[aria-selected="true"]') ?? content.firstElementChild as HTMLElement;
   const offset = row.offsetTop + row.offsetHeight / 2;
   const y = clamp(centerY - 5 - offset, top, bottom - popup.offsetHeight);
   content.scrollTop = y + 5 + offset - centerY;
   revealOption(content.querySelector<HTMLElement>("[data-active]") ?? row);
-  popup.style.left = clamp(anchor.left - 13, left, right - popup.offsetWidth) + "px";
+  popup.style.left = clamp(localX(anchor.left) - 13, left, right - popup.offsetWidth) + "px";
   popup.style.top = y + "px";
 }
 
@@ -186,6 +188,7 @@ export function useFormPopup<T extends HTMLElement = HTMLSpanElement>(open: bool
     if (popup.classList.contains("dg-tooltip")) popup.firstElementChild!.scrollTop = 0;
     place();
     afterShow?.(popup);
+    const stopViewport = observeViewport(place);
     const observer = new ResizeObserver(place);
     observer.observe(button);
     observer.observe(popup);
@@ -239,6 +242,7 @@ export function useFormPopup<T extends HTMLElement = HTMLSpanElement>(open: bool
       // A press on the exposed part of an open trigger belongs to this
       // menu. A keyboard dismissal must also cancel its pending click.
       if (press.current) press.current.ignoreClick = true;
+      stopViewport();
       observer.disconnect();
       stopObserving?.();
       document.removeEventListener("keydown", keyboard, true);

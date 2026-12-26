@@ -4,12 +4,41 @@ Build a complete web recreation of DuoUpdater and an open-source collection
 of macOS-style components that other applications can use independently.
 Each milestone advances both projects.
 
+## P16–P20 · [0.3.1](CHANGELOG.md#031)
+
+The [site integration plan](https://github.com/jizhi0v0/duo-updater-site/blob/main/docs/duo-glass-plan.md)
+pairs the package and the standalone Playground.
+
+| Stage | What to check |
+| --- | --- |
+| **P16 · Touch and zoom** | Scroll the component list, open Help and pan a magnified page. Look for both clipping and displacement relative to the button. Repeat with a picker, a submenu and a sheet. |
+| **P17 · Accessibility** | Search by export name, open Help and return to the trigger. If clipboard access fails, keep the current import selected and announce the manual copy instructions. |
+| **P18 · Public API** | Use the [supported CSS hooks and window parts](docs/consumer.md#supported-styling-and-window-parts). The [upgrade guide](docs/consumer.md#upgrading-to-031) covers host styles and viewport offsets. |
+| **P19 · Package compatibility** | Compare the public declarations, 18 import paths and 29 runtime values with 0.3.0. Check CSS alone with scripting off, React 18 and 19, and upgrades from 0.2.0 and 0.3.0. |
+| **P20 · Release** | Compare the npm download, release archive and site dependency byte for byte. Verify the Playground assets, localized links and Mac download on the deployed site. |
+
+### Device checks before 1.0
+
+On a physical iPhone, Safari reproduced the oversized Help bubble on
+0.3.1-rc.1 during a pinch. The 0.3.1 check used touch scrolling and taps,
+then set the page scale and panned the viewport to measure alignment.
+Help stayed aligned at nine positions across 1.5×, 2× and 2.5×. Picker
+placement also matched at six positions, including the screen edge.
+The search and Export dialogs stayed within the visible area.
+
+On macOS, the VoiceOver caption panel showed the search instructions,
+Help description, disclosure state and manual copy guidance after a
+simulated clipboard denial. Focus returned to the opener.
+
+- [ ] Repeat the complete rotation, pinch, scroll and dismissal sequence
+  on the release build on physical iPhone and iPad hardware.
+- [ ] Repeat search, Help and manual copy recovery with VoiceOver on iOS
+  and iPadOS.
+
 ## P11–P15 · 0.3.1-rc.1
 
-Implementation and local validation completed on 2026-12-23. The
-[site integration plan](https://github.com/jizhi0v0/duo-updater-site/blob/main/docs/duo-glass-plan.md)
-tracks the candidate archive and Playground together. The published
-npm baseline is [0.3.0](https://www.npmjs.com/package/@duoupdater/glass/v/0.3.0).
+The December 2026 candidate used [0.3.0](https://www.npmjs.com/package/@duoupdater/glass/v/0.3.0)
+as the compatibility baseline.
 
 | Stage | What changed | Verified locally |
 | --- | --- | --- |
@@ -19,26 +48,13 @@ npm baseline is [0.3.0](https://www.npmjs.com/package/@duoupdater/glass/v/0.3.0)
 | **P14 · Regression checks** | The [site comparison](https://github.com/jizhi0v0/duo-updater-site#compare-two-production-builds) separates still captures from native frame timing. | Compared ten scenes, sampled intermediate frames and checked idle activity and scrolling in both directions. |
 | **P15 · Stable API preparation** | Documented the [public entry points](docs/consumer.md#p15--compatibility-before-10) and compiled the Playground imports in clean consumers. | All 18 export paths, 29 runtime exports and 20 declaration files were preserved. Tested CSS alone, React 18 and 19, hydration and upgrades from 0.2.0 and 0.3.0. |
 
-## Open work before 1.0
+## P10 · 0.3.0
 
-- [ ] Test rotation, zoom, scrolling and dismissal on a physical iPhone
-  and iPad. Repeat search, help and copy recovery with VoiceOver. The
-  current evidence covers simulators, browser input and accessibility trees.
-- [ ] Decide which CSS variables, class names and compound component
-  members are public. Document supported behavior and migration examples
-  for any contract that changes.
-- [ ] For the next package release, verify the registry download in the
-  [consumer examples](docs/consumer.md) and compare it with the site's
-  pinned archive and standalone Playground.
-
-## Published baseline
-
-**P10 · [DuoGlass 0.3.0](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.0)** · [Installation and upgrades](docs/consumer.md) ·
+[Release archive](https://github.com/jizhi0v0/duo-glass/releases/tag/v0.3.0) ·
 [Component guide](docs/components.md) · [Desktop session](docs/updater.md#p9--desktop-session)
 
-Install `@duoupdater/glass@0.3.0` from npm or download the release archive.
 The [Playground](https://duoupdater.app/duoglass#components) groups the
-examples by task. The candidate adds lookup by export name.
+examples by task. Version 0.3.1 adds lookup by export name.
 
 ## P3–P9 · Settings and desktop windows
 

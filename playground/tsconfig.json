@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["*.tsx", "*.d.ts"]
+  "include": ["*.tsx", "*.d.ts", "browser/*.tsx"]
 }

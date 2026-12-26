@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import test from "node:test";
@@ -39,6 +39,8 @@ function legacy(dir) {
   npm(dir, "exec", "--offline", "--", "tsc", "-p", "legacy.json");
   const html = execFileSync(process.execPath, ["dist/legacy.js"], { cwd: dir, encoding: "utf8" });
   assert.match(html, /dg-sidebar/);
+  const toolbar = html.match(/class="([^"]*)">Documents</)?.[1].split(" ");
+  assert.ok(toolbar?.includes("dg-toolbar-group") && toolbar.includes("tools"));
   assert.match(html, /Field guide/);
   assert.match(html, /dg-highlights/);
 }
@@ -77,6 +79,13 @@ async function panel(t, browser, dir) {
   const page = await open(t, browser, dir, { javaScriptEnabled: false, colorScheme: "dark" });
   const radius = await page.locator("main").evaluate(node => getComputedStyle(node).borderRadius);
   assert.ok(parseFloat(radius) > 0);
+  // Load the host overrides as part of the static page, with scripting off.
+  appendFileSync(join(dir, "style.css"), "\n.dg-window { --dg-radius: 27px; --dg-bleed: 14px; }");
+  await page.reload();
+  const panel = page.locator("main");
+  assert.deepEqual(await panel.evaluate(node => [
+    getComputedStyle(node).borderTopLeftRadius, getComputedStyle(node, "::before").top,
+  ]), ["27px", "-14px"]);
   await page.locator("summary").click();
   assert.ok(await page.locator("details p").isVisible());
 }
@@ -173,6 +182,9 @@ async function reader(t, browser, dir, version) {
   const button = name => page.getByRole("button", { name, exact: true });
   const progress = () => page.getByRole("progressbar").getAttribute("aria-valuenow");
   const search = page.getByRole("searchbox");
+  const theme = await page.addStyleTag({ content: ".dg-frame { --dg-paper: #12456a; }" });
+  assert.equal(await page.locator(".dg-main").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(18, 69, 106)");
+  await theme.evaluate(node => node.remove());
   const original = await page.locator(".dg-surface").boundingBox();
   const icon = await page.locator(".dg-search label svg").boundingBox();
   for (const clickCount of [1, 2]) {
@@ -190,6 +202,7 @@ async function reader(t, browser, dir, version) {
     await page.getByRole("menuitem", { name: "Edit progress…" }).click();
   };
   await edit();
+  assert.ok(await button("Save").evaluate(node => node === document.activeElement));
   await button("Increase").click();
   await button("Cancel").click();
   assert.equal(await progress(), "50");
